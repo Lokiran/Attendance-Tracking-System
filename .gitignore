@@ -4,14 +4,7 @@
 !.env.example
 !.env.sqlite.example
 
-# Python
-__pycache__/
-*.py[cod]
-.venv/
-venv/
-.pytest_cache/
-.coverage
-htmlcov/
+# Local databases
 *.db
 *.sqlite3
 
@@ -31,12 +24,12 @@ Thumbs.db
 # Logs
 *.log
 
-# .NET backend (backend-dotnet/)
-backend-dotnet/**/bin/
-backend-dotnet/**/obj/
-backend-dotnet/**/TestResults/
-backend-dotnet/data/
-# Synthetic test fixture written by backend-dotnet/tools/make_python_fixture.py (fictional data only)
-!backend-dotnet/tests/ATS.Tests/Fixtures/python-0006.sqlite3
+# .NET backend
+backend/**/bin/
+backend/**/obj/
+backend/**/TestResults/
+backend/data/
+# Synthetic test fixture (fictional data only)
+!backend/tests/ATS.Tests/Fixtures/python-0006.sqlite3
 *.user
 .vs/

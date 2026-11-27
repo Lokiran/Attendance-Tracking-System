@@ -95,7 +95,7 @@ function Comparisons({ start, end, onDate }: { start: string; end: string; onDat
           subtitle="Status on the selected date and statistics for the period"
           actions={
             <>
-              <Link to="/admin/hierarchy" className="inline-flex items-center gap-1 text-xs font-medium text-brand-text hover:underline">
+              <Link to="/admin/organisation" className="inline-flex items-center gap-1 text-xs font-medium text-brand-text hover:underline">
                 <Network className="size-3.5" aria-hidden /> Organisation hierarchy
               </Link>
               <ExportButton path="/reports/department-attendance.csv" params={{ start, end }} size="sm" />

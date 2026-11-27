@@ -9,12 +9,12 @@ computed by the backend from database records.
 | | |
 |---|---|
 | Frontend | React 19, Vite 8, TypeScript, Tailwind CSS 4, React Router 7, TanStack Query 5, React Hook Form + Zod, Recharts 3, Lucide |
-| Backend | ASP.NET Core (.NET 10), EF Core 10 (Npgsql / SQLite), Argon2id, ClosedXML, PdfPig — in `backend-dotnet/` |
+| Backend | ASP.NET Core (.NET 10), EF Core 10 (Npgsql / SQLite), Argon2id, ClosedXML, PdfPig — in `backend/` |
 | Database | PostgreSQL 16+ (SQLite for local development) |
 | Tests | xUnit + FluentAssertions (backend), Vitest + Testing Library (frontend) |
 
 More detail:
-* [backend-dotnet/README.md](backend-dotnet/README.md): the API (configuration, database commands, container, tests).
+* [backend/README.md](backend/README.md): the API (configuration, database commands, container, tests).
 
 The backend was originally written in Python (FastAPI) and has been replaced by the .NET API with identical
 behaviour.
@@ -49,9 +49,9 @@ behaviour.
   * CSV exports.
 * **Admin**
   * Organisation overview with department, manager, distribution and office-hours comparisons.
-  * Searchable, expandable hierarchy (organisation → department → manager → employee),
-    with department and manager dashboards.
-  * Employee, department, schedule, holiday and policy management with server-side safeguards.
+  * People & departments: department-wise reporting trees synced from Microsoft Entra ID, with search, a detail
+    panel, and department and manager dashboards.
+  * Employee, schedule, holiday and policy management with server-side safeguards.
   * Searchable audit log and all reports.
 * **Security**
   * HttpOnly session cookies and CSRF tokens.
@@ -65,14 +65,13 @@ behaviour.
 
 ```
 ATS/
-├── backend-dotnet/         The API (ASP.NET Core, .NET 10)
+├── backend/                    The API (ASP.NET Core, .NET 10)
 │   ├── src/ATS.Api/            Controllers, middleware, Program.cs (management commands too)
 │   ├── src/ATS.Application/    Services: attendance + WFO rules use, timesheet import, reports, scope, settings
 │   ├── src/ATS.Domain/         Entities, enums and the pure attendance / WFO rule engines
 │   ├── src/ATS.Infrastructure/ EF Core (PostgreSQL / SQLite), migrations, file readers, exports, Argon2, Entra ID
 │   ├── tests/ATS.Tests/        xUnit suite
 │   ├── config/                 wfo_mapping.json (accepted column names and work-mode words)
-│   ├── tools/                  cutover_check.py (read-only deployment check)
 │   ├── data/                   Local only, git-ignored: SQLite database, backups/, branding/ (report logo)
 │   ├── Dockerfile              Container image of the API
 │   └── .env.example            PostgreSQL profile · .env.sqlite.example: local SQLite profile
@@ -91,11 +90,11 @@ ATS/
 
 ## Quick start (daily use)
 
-Two PowerShell windows, with `backend-dotnet\.env` configured (see below):
+Two PowerShell windows, with `backend\.env` configured (see below):
 
 ```powershell
 # Window 1 — API (http://127.0.0.1:8001)
-cd C:\Dev\ATS\backend-dotnet
+cd C:\Dev\ATS\backend
 dotnet run --project src\ATS.Api
 
 # Window 2 — Frontend (http://localhost:5173)
@@ -114,24 +113,24 @@ The database is always selected **explicitly**:
 
 | | Local development: SQLite | Deployment and verification: PostgreSQL |
 |---|---|---|
-| Env file | `backend-dotnet\.env.sqlite` (template `.env.sqlite.example`), selected with `ATS_ENV_FILE=.env.sqlite` | `backend-dotnet\.env` (template `.env.example`), loaded by default |
-| Database | `backend-dotnet\data\ats-dev.sqlite3` | PostgreSQL 16+ (Docker Compose or a server) |
-| Start | `$env:ATS_ENV_FILE = ".env.sqlite"; dotnet run --project src\ATS.Api` | `dotnet run --project src\ATS.Api` with `backend-dotnet\.env` |
+| Env file | `backend\.env.sqlite` (template `.env.sqlite.example`), selected with `ATS_ENV_FILE=.env.sqlite` | `backend\.env` (template `.env.example`), loaded by default |
+| Database | `backend\data\ats-dev.sqlite3` | PostgreSQL 16+ (Docker Compose or a server) |
+| Start | `$env:ATS_ENV_FILE = ".env.sqlite"; dotnet run --project src\ATS.Api` | `dotnet run --project src\ATS.Api` with `backend\.env` |
 | Overlap protection | service-level checks | service-level checks **plus** the `btree_gist` exclusion constraint |
 
 * The API logs the selected database and env file on startup, e.g.
-  `database: postgresql ats@localhost:5432/ats (env file: C:\Dev\ATS\backend-dotnet\.env)`.
+  `database: postgresql ats@localhost:5432/ats (env file: C:\Dev\ATS\backend\.env)`.
 * An environment variable `DATABASE_URL` overrides any env file. Unset it when using a profile.
 
 Prerequisites:
-* .NET SDK 10.0.404 or later 10.0 (`backend-dotnet\global.json`)
+* .NET SDK 10.0.404 or later 10.0 (`backend\global.json`)
 * Node.js 20.19+ (LTS)
 * PostgreSQL 16+ (or Docker Desktop), for the PostgreSQL path only
 
 Install dependencies once:
 
 ```powershell
-cd C:\Dev\ATS\backend-dotnet
+cd C:\Dev\ATS\backend
 dotnet restore ATS.sln
 copy .env.example .env      # then set DATABASE_URL and SECRET_KEY (any random value of 32+ characters)
 cd ..\frontend
@@ -146,26 +145,27 @@ No PostgreSQL needed. Two terminals.
 ### One-time profile setup
 
 ```powershell
-cd C:\Dev\ATS\backend-dotnet
+cd C:\Dev\ATS\backend
 copy .env.sqlite.example .env.sqlite
 # Edit .env.sqlite: set SECRET_KEY (any random value of 32+ characters)
 # and SEED_ADMIN_PASSWORD / SEED_DEMO_PASSWORD if you want demo data.
 ```
 
-`DATABASE_URL=sqlite:///data/ats-dev.sqlite3` is resolved against `backend-dotnet\`, whatever your
+`DATABASE_URL=sqlite:///data/ats-dev.sqlite3` is resolved against `backend\`, whatever your
 current directory is.
 
 ### Terminal 1 — API (http://127.0.0.1:8001)
 
 ```powershell
-cd C:\Dev\ATS\backend-dotnet
+cd C:\Dev\ATS\backend
 $env:ATS_ENV_FILE = ".env.sqlite"
+New-Item -ItemType Directory -Force data | Out-Null   # first time only: migrate needs the folder
 dotnet run --project src\ATS.Api -- migrate     # first time only (creates data\ats-dev.sqlite3)
 dotnet run --project src\ATS.Api -- seed        # optional demo data
 dotnet run --project src\ATS.Api
 ```
 
-* `ATS_ENV_FILE` applies to this window only; a new window uses `backend-dotnet\.env` (PostgreSQL) again.
+* `ATS_ENV_FILE` applies to this window only; a new window uses `backend\.env` (PostgreSQL) again.
 * Make sure no `DATABASE_URL` environment variable is set (`Remove-Item Env:DATABASE_URL`): it would override the profile.
 * Only `migrate` touches the schema: it creates the file or applies pending migrations, nothing else. A SQLite file
   created by the former Python backend is refused by `migrate`; adopt it once with `dotnet run --project src\ATS.Api -- ef-baseline`.
@@ -182,7 +182,7 @@ npm run dev
 
 ## Option 2 — PostgreSQL (deployment and verification)
 
-Configure `backend-dotnet\.env` from `backend-dotnet\.env.example` with a PostgreSQL `DATABASE_URL`.
+Configure `backend\.env` from `backend\.env.example` with a PostgreSQL `DATABASE_URL`.
 Don't set `ATS_ENV_FILE`.
 
 ### Terminal 1 — Database
@@ -208,9 +208,9 @@ CREATE DATABASE ats_test OWNER ats;   -- for the PostgreSQL integration tests
 ### Terminal 2 — API (http://127.0.0.1:8001)
 
 ```powershell
-cd C:\Dev\ATS\backend-dotnet
-Remove-Item Env:ATS_ENV_FILE -ErrorAction SilentlyContinue   # use backend-dotnet\.env
-dotnet run --project src\ATS.Api -- migrate      # new database only (an existing one: see ef-baseline in backend-dotnet/README.md)
+cd C:\Dev\ATS\backend
+Remove-Item Env:ATS_ENV_FILE -ErrorAction SilentlyContinue   # use backend\.env
+dotnet run --project src\ATS.Api -- migrate      # new database only (an existing one: see ef-baseline in backend/README.md)
 dotnet run --project src\ATS.Api -- seed         # optional: demo data (development only)
 dotnet run --project src\ATS.Api
 ```
@@ -230,7 +230,7 @@ database whose name contains `test` (see [Tests](#tests)).
 
 ## Demo users
 
-`dotnet run --project src\ATS.Api -- seed` (in `backend-dotnet\`) creates the users below. It also imports one demo
+`dotnet run --project src\ATS.Api -- seed` (in `backend\`) creates the users below. It also imports one demo
 timesheet per month for the last ~75 days (office days, WFH, leave, absences, in / out times, a night shift) through
 the real upload pipeline, so the uploads appear under *Import timesheets*. All dates are relative to the current day.
 
@@ -252,7 +252,7 @@ automatic-attendance collectors. The seed fills these only where they are empty.
 
 Passwords:
 * The admin uses `SEED_ADMIN_PASSWORD`; everyone else uses `SEED_DEMO_PASSWORD`, both read from
-  the selected env file (`backend-dotnet\.env`, or `.env.sqlite` with the SQLite profile).
+  the selected env file (`backend\.env`, or `.env.sqlite` with the SQLite profile).
 * Nothing is hard-coded, and the seed refuses to run without them or in production.
 * The seed is idempotent. Re-running never duplicates people or attendance.
 * `seed --reset-demo` removes the demo timesheets and imports them again relative to today.
@@ -262,7 +262,7 @@ Passwords:
 the password is prompted, not passed on the command line:
 
 ```powershell
-cd C:\Dev\ATS\backend-dotnet
+cd C:\Dev\ATS\backend
 dotnet run --project src\ATS.Api -- create-admin --email admin@yourcompany.com --name "Jane Doe" --code ADM001
 ```
 
@@ -276,14 +276,14 @@ weekly progress ("2 of 3 days") and policy compliance are computed from those da
 * **Pages:** *Office days* (everyone), *Team office days* (managers), *Org office days* and *Import timesheets*
   (admin, with Excel export and day overrides).
 * **Imports:** Excel, CSV or PDF with a preview first. Accepted header names and
-  values are in `backend-dotnet/config/wfo_mapping.json`.
+  values are in `backend/config/wfo_mapping.json`.
 * **Policy:** 3 office days a week, 12 a month, at least 4 h in the office for a day to count (editable).
 
 The full API list is in the API docs (http://127.0.0.1:8001/api/docs). After changing schedules or
 holidays, recompute stored work modes with:
 
 ```powershell
-cd C:\Dev\ATS\backend-dotnet
+cd C:\Dev\ATS\backend
 dotnet run --project src\ATS.Api -- wfo-refresh --from 2026-10-01 --to 2026-10-31
 ```
 
@@ -308,21 +308,51 @@ plus issuer, audience, expiry, nonce and tenant. It uses PKCE and a short-lived 
 Try the dev bypass locally:
 
 ```powershell
-cd C:\Dev\ATS\backend-dotnet
+cd C:\Dev\ATS\backend
 $env:DEV_LOGIN_ENABLED = "true"
 dotnet run --project src\ATS.Api
 ```
 
+## People & departments (from Microsoft Entra ID)
+
+*Administration → People & departments* (`/admin/organisation`, HR admin) replaces the former *Hierarchy* and
+*Departments* pages: departments with their reporting trees (head on top, managers marked, expand / collapse), a
+department filter, search by name, employee ID or job title, summary cards, and a detail panel per person (job title,
+department, email, manager, office location, photo, links to their attendance and team dashboard).
+
+Microsoft Entra ID owns the structure. *Sync from Microsoft* (or `DIRECTORY_SYNC_MINUTES`) reads every enabled member
+account through Microsoft Graph and, for each app user it matches (Entra object id, else email, then links the object
+id), sets the name, job title, department and manager. Departments are created from Entra's department names (blank →
+*Unassigned*); a department's head is the one person at the top of its tree. Reporting cycles are cut. With
+`DIRECTORY_CREATE_USERS=true` (the templates' default) a directory account with no app account yet is **added** as an
+`EMPLOYEE`: email, name and Entra employee ID (or `AAD-<object id>`) from Azure, joining date from the Entra hire date
+(else the sync day), linked to the Microsoft account and **without a password**, so they sign in with Microsoft only (HR can
+still set a password on the *Employees* page). Nobody is deleted, deactivated or demoted; someone who gains reports
+becomes `MANAGER` so their team scope works. Every change is audited (`via: directory_sync`). Office location and photos are read live per person
+(cached 15 minutes); the browser never receives a Microsoft token.
+
+**Only India:** `DIRECTORY_COUNTRIES=India,IN` (the default in the env templates) limits all of this to accounts whose
+Entra **Country/region** (`country`, e.g. `India`) or **Usage location** (`usageLocation`, e.g. `IN`) matches, ignoring
+case. Everyone else in the tenant is ignored: they are not matched, their departments are not created, they are not
+listed as unmatched, and no details or photo are shown for them; the sync report only counts them. Leave it empty for the
+whole tenant. Ask IT to fill *Country/region* or *Usage location* for every India employee: an account with neither set
+is treated as outside India.
+
+Setup by IT, on the same app registration as sign-in (`ENTRA_*`): **API permissions → Microsoft Graph → Application
+permissions → `User.Read.All`**, then **Grant admin consent**. Without it the sync answers *Microsoft Graph refused
+access*. Department editing in the app is gone from the UI (the API endpoints remain); change departments and managers
+in Entra ID, then sync. Edits on the *Employees* page to department or manager are overwritten by the next sync.
+
 ## Environment variables
 
-The API reads one env file: `backend-dotnet\.env` by default, or the file named by `ATS_ENV_FILE`
-(absolute, or relative to `backend-dotnet\`; it must exist). Real environment variables take precedence
-over the file. Templates: `backend-dotnet\.env.example` (PostgreSQL) and `backend-dotnet\.env.sqlite.example`
+The API reads one env file: `backend\.env` by default, or the file named by `ATS_ENV_FILE`
+(absolute, or relative to `backend\`; it must exist). Real environment variables take precedence
+over the file. Templates: `backend\.env.example` (PostgreSQL) and `backend\.env.sqlite.example`
 (local SQLite).
 
 | Variable | Default | Notes |
 |---|---|---|
-| `ATS_ENV_FILE` | `backend-dotnet\.env` | Set as a real environment variable to select a profile, e.g. `.env.sqlite` |
+| `ATS_ENV_FILE` | `backend\.env` | Set as a real environment variable to select a profile, e.g. `.env.sqlite` |
 | `APP_ENV` | `development` | `production` enables strict checks (strong secret, secure cookies, no wildcard CORS) |
 | `DATABASE_URL` | **required, no default** | PostgreSQL: `postgresql://ats:<password>@localhost:5432/ats` (`postgresql+psycopg://` also accepted). SQLite: `sqlite:///data/ats-dev.sqlite3` (relative to the env file's folder) |
 | `SECRET_KEY` | — | ≥ 32 random chars; HMAC key for session tokens. If empty in development, an ephemeral key is used (sessions reset on restart) |
@@ -333,10 +363,14 @@ over the file. Templates: `backend-dotnet\.env.example` (PostgreSQL) and `backen
 | `LOGIN_MAX_FAILURES` / `LOGIN_WINDOW_MINUTES` | 5 / 15 | Brute-force throttling |
 | `TRUST_PROXY_HEADERS` | `false` | Only behind a trusted reverse proxy |
 | `WFO_MAPPING_FILE` | bundled `config\wfo_mapping.json` | Accepted header names and work-mode / badge values for WFO imports (relative to the env file's folder) |
-| `REPORT_COMPANY_NAME` / `REPORT_LOGO_FILE` / `REPORT_BRAND_COLOR` / `REPORT_ACCENT_COLOR` | — | Branding of the PDF / Excel exports (keep the logo in `backend-dotnet\data\`, outside git) |
+| `REPORT_COMPANY_NAME` / `REPORT_LOGO_FILE` / `REPORT_BRAND_COLOR` / `REPORT_ACCENT_COLOR` | — | Branding of the PDF / Excel exports (keep the logo in `backend\data\`, outside git) |
 | `PASSWORD_LOGIN_ENABLED` | `true` | Email/password sign-in. Turn off once Microsoft sign-in is live |
 | `ENTRA_TENANT_ID` / `ENTRA_CLIENT_ID` / `ENTRA_CLIENT_SECRET` / `ENTRA_REDIRECT_URI` | — | Microsoft Entra ID sign-in; set all four or none. See [Signing in](#signing-in) |
 | `ENTRA_AUTHORITY` | `https://login.microsoftonline.com` | Only for sovereign clouds |
+| `DIRECTORY_SYNC_MINUTES` | `0` | Automatic organisation sync from Microsoft Graph every N minutes (5–10080); `0` = only the *Sync from Microsoft* button. Needs the `ENTRA_*` settings. See [People & departments](#people--departments-from-microsoft-entra-id) |
+| `DIRECTORY_COUNTRIES` | empty (templates: `India,IN`) | Comma-separated countries: only Entra accounts whose `country` or `usageLocation` matches are synced or shown with Microsoft details. Empty = the whole tenant |
+| `DIRECTORY_CREATE_USERS` | `false` (templates: `true`) | The sync adds directory accounts (within `DIRECTORY_COUNTRIES`) that have no app account, as employees who sign in with Microsoft. `false` = HR adds people and the sync only updates them |
+| `GRAPH_BASE_URL` | `https://graph.microsoft.com` | Only for sovereign clouds |
 | `DEV_LOGIN_ENABLED` | `false` | Local testing only: sign in as any active user without a password. Refused when `APP_ENV=production` |
 | `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` / `SEED_DEMO_PASSWORD` | — | Demo seed only |
 | `LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` |
@@ -364,7 +398,7 @@ scope, API scope checks and the migrated schema.
 
 ```powershell
 # API, SQLite (PostgreSQL tests are skipped)
-cd C:\Dev\ATS\backend-dotnet
+cd C:\Dev\ATS\backend
 dotnet test ATS.sln
 
 # API against PostgreSQL: everything, with missing PostgreSQL treated as an error.
@@ -389,8 +423,8 @@ npm run build
 | Port 8001 busy | Start the API with `$env:URLS = "http://127.0.0.1:8002"` and set `VITE_DEV_BACKEND_URL=http://127.0.0.1:8002` in `frontend\.env`. |
 | Find the process holding a port | `Get-NetTCPConnection -LocalPort 8001 -State Listen \| Select OwningProcess` |
 | "Unable to reach the attendance service" in the browser | The API isn't running, or the frontend proxy points elsewhere (`VITE_DEV_BACKEND_URL` in `frontend\.env`; restart `npm run dev` after changing it). Check `http://127.0.0.1:8001/api/health`. |
-| `DATABASE_URL is not set and there is no default database` | No env file was found and no variable is set. Create `backend-dotnet\.env` (PostgreSQL), or select the SQLite profile (`$env:ATS_ENV_FILE = ".env.sqlite"`). |
-| `Startup refused: ATS_ENV_FILE points to '…', which does not exist` | An old `ATS_ENV_FILE` variable points to a moved file. Remove it (`[Environment]::SetEnvironmentVariable("ATS_ENV_FILE", $null, "User")`, then a new window) to use `backend-dotnet\.env`. |
+| `DATABASE_URL is not set and there is no default database` | No env file was found and no variable is set. Create `backend\.env` (PostgreSQL), or select the SQLite profile (`$env:ATS_ENV_FILE = ".env.sqlite"`). |
+| `Startup refused: ATS_ENV_FILE points to '…', which does not exist` | An old `ATS_ENV_FILE` variable points to a moved file. Remove it (`[Environment]::SetEnvironmentVariable("ATS_ENV_FILE", $null, "User")`, then a new window) to use `backend\.env`. |
 | `SQLite database file not found` / `has no application schema` | The SQLite profile points at a missing or empty file. Run `dotnet run --project src\ATS.Api -- migrate` with that profile selected. Nothing is created automatically. |
 | `/api/health/db` returns 503 | The configured PostgreSQL is down, or `DATABASE_URL` is wrong. There is deliberately no SQLite fallback; check `docker compose ps` or your PostgreSQL service, or use the SQLite profile. |
 | API uses PostgreSQL although you wanted SQLite | A `DATABASE_URL` environment variable overrides the env file (`Remove-Item Env:DATABASE_URL`), or `ATS_ENV_FILE` isn't set. Check the `database:` line in the startup log. |

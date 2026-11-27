@@ -37,11 +37,11 @@ jobs:
       - checkout: self
 
       - task: UseDotNet@2
-        displayName: .NET SDK from backend-dotnet/global.json
+        displayName: .NET SDK from backend/global.json
         inputs:
           packageType: sdk
           useGlobalJson: true
-          workingDirectory: backend-dotnet
+          workingDirectory: backend
 
       - bash: |
           for i in $(seq 1 60); do pg_isready -h localhost -p 5432 -U ats -d ats_test && exit 0; sleep 2; done
@@ -50,13 +50,13 @@ jobs:
 
       - bash: dotnet build ATS.sln -c Release
         displayName: Build (warnings are errors)
-        workingDirectory: backend-dotnet
+        workingDirectory: backend
 
       - bash: >-
           dotnet test ATS.sln -c Release --no-build
-          --logger "trx;LogFileName=backend-dotnet.trx" --results-directory "$(Agent.TempDirectory)/dotnet-results"
+          --logger "trx;LogFileName=backend.trx" --results-directory "$(Agent.TempDirectory)/dotnet-results"
         displayName: Tests (PostgreSQL tests must not be skipped)
-        workingDirectory: backend-dotnet
+        workingDirectory: backend
         env:
           ATS_TEST_POSTGRES_URL: postgresql://ats:ci-only-password@localhost:5432/ats_test
           ATS_REQUIRE_POSTGRES: "1"
@@ -84,8 +84,8 @@ jobs:
 
       - bash: |
           set -euo pipefail
-          docker build -t ats-api:ci backend-dotnet
-          # Settings for the container only (the same keys as backend-dotnet/.env.example); production mode, PostgreSQL 16.
+          docker build -t ats-api:ci backend
+          # Settings for the container only (the same keys as backend/.env.example); production mode, PostgreSQL 16.
           CI_SECRET_KEY="$(openssl rand -hex 32)"
           cat > "$RUNNER_TEMP_DIR/ats.env" <<ENV
           APP_ENV=production

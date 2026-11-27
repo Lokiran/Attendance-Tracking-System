@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { lazy, Suspense } from "react";
-import { Link, Route, Routes } from "react-router-dom";
+import { Link, Navigate, Route, Routes } from "react-router-dom";
 
 import { AuthProvider } from "@/auth/AuthContext";
 import { RequireAuth } from "@/auth/RequireAuth";
@@ -14,9 +14,8 @@ import { MyDashboard } from "@/pages/MyDashboard";
 
 // Route-level code splitting: each page loads on first visit.
 const AuditLogPage = lazy(() => import("@/pages/admin/AuditLogPage").then((m) => ({ default: m.AuditLogPage })));
-const DepartmentsAdmin = lazy(() => import("@/pages/admin/DepartmentsAdmin").then((m) => ({ default: m.DepartmentsAdmin })));
 const EmployeesAdmin = lazy(() => import("@/pages/admin/EmployeesAdmin").then((m) => ({ default: m.EmployeesAdmin })));
-const HierarchyPage = lazy(() => import("@/pages/admin/HierarchyPage").then((m) => ({ default: m.HierarchyPage })));
+const OrganisationPage = lazy(() => import("@/pages/admin/OrganisationPage").then((m) => ({ default: m.OrganisationPage })));
 const HolidaysAdmin = lazy(() => import("@/pages/admin/HolidaysAdmin").then((m) => ({ default: m.HolidaysAdmin })));
 const DevicesAdmin = lazy(() => import("@/pages/admin/DevicesAdmin").then((m) => ({ default: m.DevicesAdmin })));
 const OrgDashboard = lazy(() => import("@/pages/admin/OrgDashboard").then((m) => ({ default: m.OrgDashboard })));
@@ -70,9 +69,11 @@ export function AppRoutes() {
               <Route path="admin/wfo" element={<OrgWfoPage />} />
               <Route path="admin/wfo/:id" element={<MemberWfoPage />} />
               <Route path="admin/attendance-import" element={<AttendanceImportPage />} />
-              <Route path="admin/hierarchy" element={<HierarchyPage />} />
+              <Route path="admin/organisation" element={<OrganisationPage />} />
+              {/* The former Hierarchy and Departments pages are merged into the organisation page. */}
+              <Route path="admin/hierarchy" element={<Navigate to="/admin/organisation" replace />} />
+              <Route path="admin/departments" element={<Navigate to="/admin/organisation" replace />} />
               <Route path="admin/employees" element={<EmployeesAdmin />} />
-              <Route path="admin/departments" element={<DepartmentsAdmin />} />
               <Route path="admin/departments/:id/dashboard" element={<DepartmentDashboardPage />} />
               <Route path="admin/schedules" element={<SchedulesAdmin />} />
               <Route path="admin/holidays" element={<HolidaysAdmin />} />

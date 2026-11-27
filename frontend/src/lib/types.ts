@@ -1,4 +1,4 @@
-// Shapes returned by the API (backend-dotnet; see /api/docs).
+// Shapes returned by the API (backend; see /api/docs).
 
 export type Role = "EMPLOYEE" | "MANAGER" | "ADMIN";
 /** Computed per employee-day from the imported timesheets. */
@@ -292,6 +292,68 @@ export interface HierarchyDepartment {
   head: { id: number; full_name: string } | null;
   member_count: number;
   nodes: HierarchyNode[];
+}
+
+export interface HierarchyOut {
+  total_people: number;
+  departments: HierarchyDepartment[];
+}
+
+/** One person for the organisation page's detail panel (office location and photo from Microsoft Entra ID). */
+export interface PersonDetail {
+  id: number;
+  employee_code: string;
+  full_name: string;
+  email: string;
+  role: Role;
+  job_title: string | null;
+  is_active: boolean;
+  department_id: number | null;
+  department_name: string | null;
+  manager_id: number | null;
+  manager_name: string | null;
+  direct_reports: number;
+  directory_linked: boolean;
+  office_location: string | null;
+  directory_employee_id: string | null;
+  has_photo: boolean;
+  directory_error: string | null;
+}
+
+export interface DirectoryStatus {
+  enabled: boolean;
+  sync_minutes: number;
+  last_sync_at: string | null;
+  last_sync: Record<string, unknown> | null;
+}
+
+export interface DirectoryPersonBrief {
+  name: string | null;
+  email: string | null;
+  reason: string | null;
+}
+
+export interface DirectorySyncResult {
+  synced_at: string;
+  directory_users: number;
+  matched: number;
+  linked: number;
+  users_updated: number;
+  departments_created: number;
+  managers_promoted: number;
+  department_heads_set: number;
+  managers_not_in_app: number;
+  cycles_broken: number;
+  unmatched_count: number;
+  unmatched: DirectoryPersonBrief[];
+  app_users_not_in_directory: number;
+  conflicts: DirectoryPersonBrief[];
+  /** Directory accounts ignored because they are outside DIRECTORY_COUNTRIES (0 when no filter is set). */
+  outside_countries: number;
+  /** The DIRECTORY_COUNTRIES filter in effect; empty = the whole tenant. */
+  countries: string[];
+  /** People added from the directory because they had no app account (DIRECTORY_CREATE_USERS). */
+  users_created: number;
 }
 
 export interface AdminUser extends Profile {
