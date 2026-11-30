@@ -29,6 +29,9 @@ backend/**/bin/
 backend/**/obj/
 backend/**/TestResults/
 backend/data/
+backend-dotnet/**/bin/
+backend-dotnet/**/obj/
+__pycache__/
 # Synthetic test fixture (fictional data only)
 !backend/tests/ATS.Tests/Fixtures/python-0006.sqlite3
 *.user
