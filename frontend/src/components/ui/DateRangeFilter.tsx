@@ -4,9 +4,7 @@ import { useId } from "react";
 import { presetRange, todayInOffice, type RangePreset } from "@/lib/dates";
 
 const PRESETS: { value: RangePreset; label: string }[] = [
-  { value: "this_month", label: "This month" },
   { value: "last_month", label: "Last month" },
-  { value: "last_7", label: "Last 7 days" },
   { value: "last_30", label: "Last 30 days" },
   { value: "last_90", label: "Last 90 days" },
   { value: "custom", label: "Custom" },

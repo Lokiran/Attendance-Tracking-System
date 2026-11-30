@@ -41,7 +41,8 @@ public sealed record ScheduleBrief(string Name, TimeOnly StartTime, TimeOnly End
 }
 
 public sealed record CurrentStatusOut(DateTimeOffset ServerTime, DateOnly Today, string OfficeTimezone, ScheduleBrief? Schedule,
-                                      DateOnly? TimesheetThrough, DateOnly? MyTimesheetThrough, DateTimeOffset? LastImportAt);
+                                      DateOnly? TimesheetThrough, DateOnly? MyTimesheetThrough, DateTimeOffset? LastImportAt,
+                                      IReadOnlyList<DateOnly> TimesheetMonths);
 
 /// <summary>What the timesheets and overrides recorded for one employee-day.</summary>
 public sealed record TimesheetEntryOut(WorkMode? WorkMode, WfoSource? WfoSource, WorkMode? UploadWorkMode, int? UploadMinutes,

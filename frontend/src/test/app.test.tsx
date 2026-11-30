@@ -1,13 +1,15 @@
+import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
+import { AuthProvider, useAuth } from "@/auth/AuthContext";
 import { DataTable } from "@/components/ui/DataTable";
 import { DateRangeFilter } from "@/components/ui/DateRangeFilter";
 import { ErrorState } from "@/components/ui/States";
 import { ApiError } from "@/lib/api";
 import { addDays, endOfMonth, presetRange } from "@/lib/dates";
-import { formatMinutes } from "@/lib/format";
+import { qk } from "@/lib/queries";
 
 import { current, day, employeeRoutes, overview, row, summary } from "./fixtures";
 import { apiError, emptyPage, me, mockApi, renderApp } from "./utils";
@@ -140,34 +142,116 @@ describe("login", () => {
 });
 
 describe("employee dashboard", () => {
+  it("shows only clickable holidays in a month awaiting a timesheet", async () => {
+    mockApi({
+      "/auth/me": me(),
+      ...employeeRoutes(),
+      "/attendance/current": { ...current("2026-10-31"), timesheet_months: ["2026-10-01"] },
+      "/holidays": [
+        { id: 2, name: "Deepavali", holiday_date: "2026-11-09", department_id: null },
+        { id: 3, name: "Christmas", holiday_date: "2026-12-25", department_id: null },
+      ],
+    });
+    renderApp("/?start=2026-11-01&end=2026-11-30");
+    expect(await screen.findByText("Attendance timesheet pending")).toBeInTheDocument();
+    const november = screen.getByRole("grid", { name: "Attendance for November 2026" });
+    expect(await within(november).findByRole("gridcell", { name: /Deepavali/ })).toBeEnabled();
+    expect(within(november).getAllByRole("gridcell")).toHaveLength(1);
+    expect(screen.queryByRole("progressbar", { name: "Attendance rate" })).not.toBeInTheDocument();
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Next month" }));
+    const december = screen.getByRole("grid", { name: "Attendance for December 2026" });
+    await user.click(await within(december).findByRole("gridcell", { name: /Christmas/ }));
+    expect(within(await screen.findByRole("dialog")).getByText(/birth of Jesus Christ/)).toBeInTheDocument();
+    expect(within(december).getAllByRole("gridcell")).toHaveLength(1);
+  });
+
+  it.each([[179, "Below minimum"], [239, "Below minimum"], [240, "Minimum met"], [419, "Minimum met"], [420, "7h target met"]])(
+    "shows the correct average office hours band for %i minutes",
+    async (minutes, label) => {
+      mockApi({
+        "/auth/me": me(),
+        ...employeeRoutes(),
+        "/attendance/employees/5/summary": { ...summary, hours_days: 2, net_minutes: minutes * 2, average_net_minutes: minutes },
+      });
+      renderApp("/");
+      const card = await screen.findByRole("button", { name: "Average office hours: show hours per day" });
+      expect(within(card).getByText(label)).toBeInTheDocument();
+      expect(screen.getByText("Required this period").previousElementSibling).toHaveTextContent(/^4h$/);
+    },
+  );
+
+  it("counts weekdays and organisation holidays when the summary lacks the working-day count", async () => {
+    mockApi({
+      "/auth/me": me(),
+      ...employeeRoutes(),
+      "/holidays": [{ id: 1, name: "Gandhi Jayanti", holiday_date: "2026-10-02", department_id: null }],
+      "/attendance/employees/5/summary": {
+        ...summary, start: "2026-10-01", end: "2026-10-31",
+        wfo: { ...summary.wfo!, wfo_days: 7, calendar_working_days: undefined },
+      },
+    });
+    renderApp("/");
+    await waitFor(() => expect(screen.getByText("Working days", { exact: true }).previousElementSibling).toHaveTextContent("21"));
+    const attendance = screen.getByRole("button", { name: "Attendance: show the attendance history" });
+    expect(within(attendance).getByText("33.3%")).toBeInTheDocument();
+    expect(within(attendance).getByText("7 of 21 working days")).toBeInTheDocument();
+    expect(screen.queryByText("WFO share")).not.toBeInTheDocument();
+    expect(screen.queryByText("Late days")).not.toBeInTheDocument();
+  });
+
+  it("opens holiday information even when the attendance record has no schedule", async () => {
+    mockApi({
+      "/auth/me": me(),
+      ...employeeRoutes(),
+      "/holidays": [{ id: 1, name: "Gandhi Jayanti", holiday_date: "2026-10-02", department_id: null }],
+      "/attendance/employees/5/days/2026-10-02": {
+        record: { ...day, date: "2026-10-02", status: "NOT_SCHEDULED", exceptions: [] },
+        timesheet: null,
+      },
+    });
+    renderApp("/?start=2026-10-01&end=2026-10-31");
+    await userEvent.setup().click(await screen.findByRole("gridcell", { name: /Holiday, Gandhi Jayanti/ }));
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText(/birth of Mahatma Gandhi/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/No leave application is needed/)).toBeInTheDocument();
+    expect(within(dialog).queryByText("Not in any timesheet")).not.toBeInTheDocument();
+  });
+
   it("loads profile and summary metrics from the API", async () => {
     mockApi({ "/auth/me": me(), ...employeeRoutes() });
     renderApp("/");
     expect(await screen.findByRole("heading", { name: /Good (morning|afternoon|evening|night), Rahul/ })).toBeInTheDocument();
     expect(screen.getByText("EMP001")).toBeInTheDocument();
     expect(screen.getByText("Reports to Priya Sharma")).toBeInTheDocument();
-    expect(await screen.findByText("77.8%")).toBeInTheDocument();
+    expect(await screen.findByText("73.7%")).toBeInTheDocument();
     // Office hours panel: the average in office against the shift, and the required hours
     expect(screen.getByText("Average office hours")).toBeInTheDocument();
     expect(screen.getByText("8h 00m")).toBeInTheDocument();
     expect(screen.getByText("per day · shift 8h 00m")).toBeInTheDocument();
-    expect(screen.getByText(formatMinutes(8640))).toBeInTheDocument();
-    expect(screen.getByText("18 days × 8h 00m")).toBeInTheDocument();
+    expect(screen.getByText("Required this period").previousElementSibling).toHaveTextContent(/^4h$/);
     // WFO panel: 14 of 12 -> green "On target"
     expect(screen.getByText("of 12 days required")).toBeInTheDocument();
     expect(screen.getAllByText("On target").length).toBeGreaterThan(0); // the status pill (and the chart legend)
     expect(screen.getByText("2 days above the 12-day minimum")).toBeInTheDocument();
   });
 
-  it("colours WFO days amber when close and red when far below the requirement", async () => {
-    for (const [wfo, label, message] of [[10, "Close", "2 more office days needed to reach 12"], [6, "Below target", "6 more office days needed to reach 12"]] as const) {
-      mockApi({ "/auth/me": me(), ...employeeRoutes(), "/attendance/employees/5/summary": { ...summary, wfo: { ...summary.wfo!, wfo_days: wfo, wfo_band: undefined } } });
-      const { unmount } = renderApp("/");
-      expect(await screen.findByText(message)).toBeInTheDocument();
-      expect(screen.getAllByText(label).some((el) => el.closest(".rounded-full"))).toBe(true); // the status pill
-      unmount();
-    }
-  });
+  it.each([[0, "Below target"], [6, "Below target"], [7, "Close"], [11, "Close"], [12, "On target"], [13, "On target"]])(
+    "shows the correct WFO KPI band for %i days",
+    async (wfo, label) => {
+      mockApi({ "/auth/me": me(), ...employeeRoutes(), "/attendance/employees/5/summary": {
+        ...summary, wfo: { ...summary.wfo!, wfo_days: wfo, required_days: 0, wfo_band: "MET" },
+      } });
+      renderApp("/");
+      const bar = await screen.findByRole("progressbar", { name: `WFO days: ${wfo} of 12 required` });
+      const card = screen.getByRole("button", { name: "Work from office: show week by week" });
+      expect(card).toContainElement(bar);
+      expect(within(card).getByText(label)).toBeInTheDocument();
+      const workingDays = screen.getByText("Working days", { exact: true });
+      expect(workingDays.previousElementSibling).toHaveTextContent("19");
+    },
+  );
 
   it("shows office days month by month and leaves out months before the first timesheet", async () => {
     const { calls } = mockApi({ "/auth/me": me(), ...employeeRoutes() });
@@ -238,7 +322,7 @@ describe("employee dashboard", () => {
     expect(screen.queryByText("Actual vs required hours")).not.toBeInTheDocument();
     expect(screen.queryByText("Office hours per day")).not.toBeInTheDocument();
     expect(screen.queryByText(/short of the shift hours/)).not.toBeInTheDocument();
-    expect(screen.getByText(formatMinutes(8640))).toBeInTheDocument(); // required hours are always known
+    expect(screen.getByText("Required this period").previousElementSibling).toHaveTextContent(/^4h$/);
   });
 
   it("renders the attendance history table with statuses", async () => {
@@ -263,7 +347,7 @@ describe("employee dashboard", () => {
     Element.prototype.scrollIntoView = vi.fn();
     renderApp("/");
     const user = userEvent.setup();
-    await screen.findByText("77.8%");
+    await screen.findByText("73.7%");
     const absent = screen.getByRole("button", { name: /^1\s*Absent$/ });
     await user.click(absent);
     expect(absent).toHaveAttribute("aria-pressed", "true");
@@ -328,9 +412,10 @@ describe("date range filter", () => {
     const onChange = vi.fn();
     const { rerender } = render(<DateRangeFilter start="2026-10-01" end="2026-10-27" onChange={onChange} />);
     const user = userEvent.setup();
-    await user.selectOptions(screen.getByLabelText("Preset"), "last_7");
+    expect(screen.queryByRole("option", { name: "Last 7 days" })).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Preset"), "last_30");
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
-    expect(onChange).toHaveBeenCalledWith({ start: addDays(today, -6), end: today });
+    expect(onChange).toHaveBeenCalledWith({ start: addDays(today, -29), end: today });
     rerender(<DateRangeFilter start="2026-10-20" end="2026-10-10" onChange={onChange} />);
     expect(screen.getByRole("alert")).toHaveTextContent("End date is before start date");
   });
@@ -360,9 +445,13 @@ describe("manager dashboard", () => {
     const table = await screen.findByRole("table", { name: "Team attendance" });
     expect(within(table).getByText("Rahul Reddy")).toBeInTheDocument();
     expect(within(table).getByText("Sneha Rao")).toBeInTheDocument();
+    expect(within(table).getByRole("link", { name: "View attendance for Rahul Reddy" })).toHaveAttribute("href", expect.stringMatching(/^\/people\/5\?/));
     expect(screen.getAllByText("85.0%").length).toBeGreaterThan(0);
     expect(screen.getByText("timesheets up to 30 Sept 2026")).toBeInTheDocument();
-    await userEvent.setup().type(screen.getByLabelText("Search employees"), "sne");
+    const user = userEvent.setup();
+    await user.selectOptions(screen.getByLabelText("Sort team members"), "department");
+    expect(screen.getByLabelText("Sort team members")).toHaveValue("department");
+    await user.type(screen.getByLabelText("Search employees"), "sne");
     await waitFor(() => expect(within(screen.getByRole("table", { name: "Team attendance" })).queryByText("Rahul Reddy")).not.toBeInTheDocument());
     expect(calls.some((c) => c.path === "/dashboard/employees")).toBe(true);
   });
@@ -497,6 +586,31 @@ describe("states", () => {
     renderApp("/");
     expect(await screen.findByText("Unable to reach the attendance service")).toBeInTheDocument();
   });
+
+  it("keeps a signed-in tab open after a failed focus refresh and clears it on a confirmed 401", async () => {
+    const outcomes = [me(), apiError(500, "Temporary error"), apiError(401, "Session expired")];
+    mockApi({ "/auth/me": () => outcomes.shift() });
+    const client = new QueryClient();
+    function SessionStatus() {
+      const { user } = useAuth();
+      return <p>{user?.full_name ?? "Signed out"}</p>;
+    }
+    render(<QueryClientProvider client={client}><AuthProvider><SessionStatus /></AuthProvider></QueryClientProvider>);
+    try {
+      expect(await screen.findByText("Rahul Reddy")).toBeInTheDocument();
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+      await waitFor(() => expect(client.getQueryState(qk.me)?.status).toBe("error"));
+      expect(screen.getByText("Rahul Reddy")).toBeInTheDocument();
+      expect(screen.queryByText("Unable to reach the attendance service")).not.toBeInTheDocument();
+
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+      expect(await screen.findByText("Signed out")).toBeInTheDocument();
+    } finally {
+      focusManager.setFocused(undefined);
+    }
+  });
 });
 
 describe("today panel", () => {
@@ -514,7 +628,7 @@ describe("today panel", () => {
   });
 
   it("shows how far the imported timesheets reach and the shift", async () => {
-    mockApi({ "/auth/me": me(), ...employeeRoutes() });
+    mockApi({ "/auth/me": me(), ...employeeRoutes(), "/attendance/current": current() });
     renderApp("/");
     expect(await screen.findByText(/^Reports to /)).toBeInTheDocument();
     expect(await screen.findByText("30 Sept 2026")).toBeInTheDocument();

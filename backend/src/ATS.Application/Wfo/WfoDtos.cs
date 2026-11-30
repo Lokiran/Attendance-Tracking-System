@@ -41,13 +41,14 @@ public sealed record WfoSummaryOut(int WorkingDays, int StandardDays, int WfoDay
 /// <summary>WfoSummaryOut plus the weekly breakdown (added to the attendance summary).</summary>
 public sealed record WfoRangeSummary(int WorkingDays, int StandardDays, int WfoDays, int WfhDays, int OfficeDaysBelowMinimum,
                                      int LeaveDays, int HolidayDays, int WeekoffDays, int RequiredDays, int ShortfallDays,
-                                     double? WfoPercentage, string Compliance, string WfoBand, IReadOnlyList<WfoWeek> WeeklyWfoBreakdown)
+                                     double? WfoPercentage, string Compliance, string WfoBand, IReadOnlyList<WfoWeek> WeeklyWfoBreakdown,
+                                     int CalendarWorkingDays)
 {
-    public static WfoRangeSummary Of(WfoSummary s)
+    public static WfoRangeSummary Of(WfoSummary s, int calendarWorkingDays)
     {
         var o = WfoSummaryOut.Of(s);
         return new(o.WorkingDays, o.StandardDays, o.WfoDays, o.WfhDays, o.OfficeDaysBelowMinimum, o.LeaveDays, o.HolidayDays,
-                   o.WeekoffDays, o.RequiredDays, o.ShortfallDays, o.WfoPercentage, o.Compliance, o.WfoBand, WfoWeek.Of(s));
+                   o.WeekoffDays, o.RequiredDays, o.ShortfallDays, o.WfoPercentage, o.Compliance, o.WfoBand, WfoWeek.Of(s), calendarWorkingDays);
     }
 }
 

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Ats.Domain;
+using Ats.Domain.Rules;
 using UglyToad.PdfPig.Core;
 using UglyToad.PdfPig.Fonts.Standard14Fonts;
 using UglyToad.PdfPig.Writer;
@@ -7,10 +8,7 @@ using UglyToad.PdfPig.Writer;
 namespace Ats.Application.Reports;
 
 /// <summary>
-/// One employee's attendance as a branded PDF (<c>attendance_export.to_pdf</c>, reportlab in Python). Same layout and content:
-/// a coloured header band with the company or logo on every page, the facts, four key-figure tiles, the office days by
-/// month (chart and table) and the daily table, with "Page n of N" in the footer. Written with PdfPig's builder in the
-/// standard PDF fonts (Helvetica, ZapfDingbats), as reportlab does; not byte-identical to the Python file.
+/// A branded employee attendance report with a period snapshot, monthly progress, and daily attendance.
 /// </summary>
 public static class EmployeePdf
 {
@@ -18,11 +16,11 @@ public static class EmployeePdf
     private const double PageW = 595.2755905511812; // A4
     private const double PageH = 841.8897637795277;
     private const double Margin = 16 * Mm;
-    private const double BandH = 24 * Mm;
+    private const double BandH = 28 * Mm;
     private const double FramePad = 6; // reportlab's Frame padding
     private const string Title = "Attendance report";
-    private static readonly string[] MonthHeaders = ["Month", "Working days", "Office days", "Required", "WFO status", "WFH", "Leave", "Absent", "Attendance", "Avg hours"];
-    private static readonly string[] DayHeaders = ["Date", "Day", "Status", "In", "Out", "Office hours", "Notes"];
+    private static readonly string[] MonthHeaders = ["Month", "Office days", "Target", "WFO status", "WFH", "Leave", "Absent", "Avg office hours"];
+    private static readonly string[] DayHeaders = ["Date", "Day", "Status", "Arrival", "Departure", "Office hours", "Notes"];
 
     private enum Face
     {
@@ -37,6 +35,8 @@ public static class EmployeePdf
     }
 
     private static readonly Rgb Ink = Rgb.Of("0F172A");
+    private static readonly Rgb HeaderInk = Rgb.Of("111014");
+    private static readonly Rgb HeaderMuted = Rgb.Of("E1DCE7");
     private static readonly Rgb Muted = Rgb.Of("64748B");
     private static readonly Rgb LineColor = Rgb.Of("E2E8F0");
     private static readonly Rgb Soft = Rgb.Of("F8FAFC");
@@ -141,13 +141,6 @@ public static class EmployeePdf
                 p.DrawLine(new PdfPoint(x1, y1), new PdfPoint(x2, y2), width);
             });
 
-        public void Dashed(double x1, double x2, double y, double on, double off, double width, Rgb color)
-        {
-            for (var x = x1; x < x2; x += on + off)
-            {
-                Line(x, y, Math.Min(x + on, x2), y, width, color);
-            }
-        }
     }
 
     private sealed class Layout(Metrics metrics)
@@ -342,6 +335,7 @@ public static class EmployeePdf
         Para H2(string t) => new(t, Face.Bold, 11, 14, brand);
 
         // Who and when
+        layout.Paragraph(H2("Employee details"), spaceAfter: 5);
         var facts = r.Facts;
         var infoRows = new List<Row>();
         for (var i = 0; i < 6; i += 3)
@@ -354,7 +348,11 @@ public static class EmployeePdf
 
         // Key figures
         var s = r.Summary;
-        var bandHex = EmployeeReport.BandColor[r.Band];
+        var workingDays = r.Wfo.CalendarWorkingDays;
+        var attendanceRate = workingDays > 0 ? (double?)r.OfficeDays * 100 / workingDays : null;
+        var required = r.RequiredDays;
+        var band = PdfBand(r.OfficeDays, required);
+        var bandHex = EmployeeReport.BandColor[band];
         List<Para> Tile(string caption, string value, string note, string? color = null) =>
         [
             Label(caption),
@@ -364,23 +362,22 @@ public static class EmployeePdf
         ];
         var tiles = new Row(
         [
-            Tile("Office (WFO) days", $"{r.OfficeDays} of {r.RequiredDays}", r.TargetNote, bandHex),
-            Tile("Attendance rate", EmployeeReport.Pct(s.AttendancePercentage), $"{s.PresentDays} of {s.CountedDays} working days"),
+            Tile("Work from office", required > 0 ? $"{r.OfficeDays} of {required}" : r.OfficeDays.ToString(CultureInfo.InvariantCulture),
+                 required > 0 ? EmployeeReport.BandLabel[band] : "No WFO target for this period", bandHex),
+            Tile("Attendance rate", EmployeeReport.Pct(attendanceRate), $"{r.OfficeDays} of {workingDays} working days"),
             Tile("Average office hours", s.HoursDays > 0 ? EmployeeReport.Hm(s.AverageNetMinutes) : "Not recorded",
-                 s.HoursDays > 0 ? $"on {s.HoursDays} day(s) with hours" : "not in the timesheets"),
-            Tile("Absent days", s.AbsentDays.ToString(CultureInfo.InvariantCulture), $"WFH {s.WfhDays} · Leave {s.LeaveDays}"),
+                 s.HoursDays > 0 ? $"Across {s.HoursDays} recorded days" : "No office hours in the timesheets"),
+            Tile("Working days", workingDays.ToString(CultureInfo.InvariantCulture), "Weekdays excluding holidays"),
         ]);
         layout.Table(new TableSpec([width / 4, width / 4, width / 4, width / 4], 7, 7, 8, 6, Middle: false, LineBelow: 0, RepeatRows: 0, Box: true,
                                    InnerGrid: 0.6, Background: Soft, TopLines: [Rgb.Of(bandHex), accent, accent, accent]), [tiles]);
         layout.Space(3);
-        layout.Paragraph(Small(EmployeeReport.BandRule(r.RequiredDays)));
+        layout.Paragraph(Small("Attendance rate is office days divided by working days. Average hours use days with recorded hours."));
 
         if (r.Months.Count > 0)
         {
             layout.Paragraph(H2("Office days by month"), spaceBefore: 10, spaceAfter: 5);
-            Chart(layout, r, width);
-            layout.Space(6);
-            layout.Paragraph(Small("Bar: office days in the month (green on target, amber close, red below). Dashed line: days required."));
+            Chart(layout, r);
             layout.Paragraph(H2("Summary by month"), spaceBefore: 10, spaceAfter: 5);
             var rows = new List<Row>
             {
@@ -390,14 +387,16 @@ public static class EmployeePdf
             foreach (var m in r.Months)
             {
                 var f = m.Figures;
+                var monthBand = PdfBand(f.OfficeDays, f.RequiredDays);
                 rows.Add(new Row(
                 [
-                    [Cell(m.Label)], [CellR(f.WorkingDays)], [CellR(f.OfficeDays)], [CellR(f.RequiredDays)], [Dot(m.Color, m.Status)], [CellR(f.WfhDays)],
-                    [CellR(f.LeaveDays)], [CellR(f.AbsentDays)], [CellR(EmployeeReport.Pct(f.AttendancePercentage))], [CellR(EmployeeReport.Hm(f.AverageNetMinutes))],
+                    [Cell(m.Label)], [CellR(f.OfficeDays)], [CellR(f.Covered ? f.RequiredDays : "—")],
+                    [f.Covered ? Dot(EmployeeReport.BandColor[monthBand], EmployeeReport.BandLabel[monthBand]) : Small("No timesheet")],
+                    [CellR(f.WfhDays)], [CellR(f.LeaveDays)], [CellR(f.AbsentDays)], [CellR(EmployeeReport.Hm(f.AverageNetMinutes))],
                 ], i++ % 2 == 0 ? White : Soft));
             }
 
-            double[] shares = [0.13, 0.1, 0.09, 0.09, 0.15, 0.07, 0.07, 0.08, 0.11, 0.11];
+            double[] shares = [0.15, 0.12, 0.1, 0.17, 0.09, 0.09, 0.1, 0.18];
             layout.Table(new TableSpec([.. shares.Select(x => width * x)], 4, 4, 6, 6, Middle: true, LineBelow: 0.4, RepeatRows: 1), rows);
         }
 
@@ -406,14 +405,23 @@ public static class EmployeePdf
         var daily = new List<Row> { new([.. DayHeaders.Select(h => new List<Para> { Head(h) })], brand) };
         foreach (var rec in r.Records)
         {
-            var quiet = rec.Status is DayStatus.Weekend or DayStatus.NotScheduled or DayStatus.NoTimesheet;
+            var holidayName = r.Holidays.GetValueOrDefault(rec.Date) ?? rec.HolidayName;
+            var status = rec.Status;
+            if (status is DayStatus.Weekend or DayStatus.NotScheduled or DayStatus.NoTimesheet)
+            {
+                status = holidayName is not null ? DayStatus.Holiday
+                    : OfficeTime.IsoWeekday(rec.Date) >= 6 ? DayStatus.Weekend : DayStatus.NoTimesheet;
+            }
+
+            var statusLabel = status == DayStatus.NoTimesheet ? "No data" : EmployeeReport.StatusLabel[status];
+            var notes = EmployeeReport.Notes(rec with { HolidayName = holidayName });
             daily.Add(new Row(
             [
                 [Cell(rec.Date.ToString("dd MMM yyyy", CultureInfo.InvariantCulture))], [Cell(rec.Date.ToString("ddd", CultureInfo.InvariantCulture))],
-                [Dot(EmployeeReport.StatusColor[rec.Status], EmployeeReport.StatusLabel[rec.Status], bold: rec.Status == DayStatus.Absent)],
+                [Dot(EmployeeReport.StatusColor[status], statusLabel, bold: status is DayStatus.Absent or DayStatus.Holiday)],
                 [Cell(r.Clock(rec.FirstIn))], [Cell(r.Clock(rec.LastOut))], [CellR(rec.HoursKnown ? EmployeeReport.Hm(rec.NetMinutes) : "")],
-                [Small(EmployeeReport.Notes(rec))],
-            ], quiet ? Soft : null));
+                [Small(notes)],
+            ], daily.Count % 2 == 0 ? Soft : White));
         }
 
         if (daily.Count == 1)
@@ -421,56 +429,51 @@ public static class EmployeePdf
             daily.Add(new Row([[Small("No days in this period.")], [], [], [], [], [], []]));
         }
 
-        double[] dayShares = [0.16, 0.08, 0.24, 0.09, 0.09, 0.13, 0.21];
-        layout.Table(new TableSpec([.. dayShares.Select(x => width * x)], 2.5, 2.5, 6, 6, Middle: true, LineBelow: 0.3, RepeatRows: 1), daily);
+        double[] dayShares = [0.16, 0.08, 0.2, 0.09, 0.11, 0.13, 0.23];
+        layout.Table(new TableSpec([.. dayShares.Select(x => width * x)], 3, 3, 6, 6, Middle: true, LineBelow: 0.3, RepeatRows: 1), daily);
 
-        return Render(layout, r, brand, accent, metrics);
+        return Render(layout, r, accent, metrics);
     }
 
-    private static void Chart(Layout layout, EmployeeReport r, double width)
+    private static string PdfBand(int days, int required) =>
+        days >= required ? "MET" : days >= required - 5 ? "NEAR" : "BELOW";
+
+    private static void Chart(Layout layout, EmployeeReport r)
     {
-        double chartH = 46 * Mm, baseLine = 12 * Mm, topPad = 6 * Mm;
-        layout.Need(chartH);
-        var x0 = Layout.Left;
-        var y0 = layout.Y - chartH;
-        var page = layout.Page;
-        var m = layout.M;
-        var months = r.Months;
-        var peak = Math.Max(1, months.Max(x => Math.Max(x.Figures.OfficeDays, x.Figures.RequiredDays)));
-        var scale = (chartH - baseLine - topPad) / peak;
-        var slot = Math.Min(width / months.Count, 42 * Mm);
-        var barW = Math.Min(slot * 0.5, 16 * Mm);
-        var left = (width - slot * months.Count) / 2;
-        page.Line(x0, y0 + baseLine, x0 + width, y0 + baseLine, 0.8, LineColor);
-        void Centered(double cx, double y, string text, Face face, double size, Rgb color) =>
-            page.Text(cx - m.Width(text, face, size) / 2, y, text, face, size, color);
-        for (var i = 0; i < months.Count; i++)
+        const double rowHeight = 23;
+        const double labelWidth = 94;
+        const double resultWidth = 145;
+        var trackWidth = Layout.Avail - labelWidth - resultWidth;
+        foreach (var month in r.Months)
         {
-            var month = months[i];
-            var cx = x0 + left + slot * i + slot / 2;
-            var h = month.Figures.OfficeDays * scale;
-            Centered(cx, y0 + baseLine - 10, month.Figures.Label, Face.Regular, 8, Ink);
-            if (!month.Figures.Covered)
+            layout.Need(rowHeight);
+            var page = layout.Page;
+            var y = layout.Y - 15;
+            var x = Layout.Left + labelWidth;
+            var figures = month.Figures;
+            page.Text(Layout.Left, y, month.Label, Face.Bold, 8.5, Ink);
+            page.Rect(x, y - 1, trackWidth, 7, LineColor);
+            if (figures.Covered)
             {
-                Centered(cx, y0 + baseLine + 4, "No timesheet", Face.Regular, 7, Muted);
-                continue;
+                var band = PdfBand(figures.OfficeDays, figures.RequiredDays);
+                var fill = trackWidth * figures.OfficeDays / Math.Max(1, Math.Max(figures.RequiredDays, figures.OfficeDays));
+                if (fill > 0)
+                {
+                    page.Rect(x, y - 1, fill, 7, Rgb.Of(EmployeeReport.BandColor[band]));
+                }
+
+                var result = figures.RequiredDays > 0
+                    ? $"{figures.OfficeDays} of {figures.RequiredDays} days · {EmployeeReport.BandLabel[band]}"
+                    : $"{figures.OfficeDays} office days";
+                page.Text(x + trackWidth + 10, y, result, Face.Regular, 8, Ink);
+            }
+            else
+            {
+                page.Text(x + trackWidth + 10, y, "No timesheet", Face.Regular, 8, Muted);
             }
 
-            if (h > 0)
-            {
-                page.Rect(cx - barW / 2, y0 + baseLine, barW, h, Rgb.Of(month.Color));
-            }
-
-            var reqY = y0 + baseLine + month.Figures.RequiredDays * scale;
-            page.Dashed(cx - barW / 2 - 5, cx + barW / 2 + 5, reqY, 3, 2, 1, Ink);
-            // The number sits above the bar, or above the requirement line when that is just over the bar.
-            var gap = reqY - (y0 + baseLine + h);
-            var labelY = gap is >= 0 and < 12 ? reqY + 3 : y0 + baseLine + h + 3;
-            Centered(cx, labelY, month.Figures.OfficeDays.ToString(CultureInfo.InvariantCulture), Face.Bold, 9, Ink);
-            Centered(cx, y0 + baseLine - 19, $"{month.Status} · need {month.Figures.RequiredDays}", Face.Regular, 6.5, Muted);
+            layout.Space(rowHeight);
         }
-
-        layout.Space(chartH);
     }
 
     private static (int W, int H)? ImageSize(byte[] bytes, out bool png)
@@ -506,7 +509,7 @@ public static class EmployeePdf
         return null;
     }
 
-    private static byte[] Render(Layout layout, EmployeeReport r, Rgb brand, Rgb accent, Metrics metrics)
+    private static byte[] Render(Layout layout, EmployeeReport r, Rgb accent, Metrics metrics)
     {
         var b = r.Brand;
         var builder = new PdfDocumentBuilder();
@@ -537,14 +540,20 @@ public static class EmployeePdf
         for (var i = 0; i < layout.Pages.Count; i++)
         {
             var page = builder.AddPage(PageW, PageH);
+            var background = new Canvas();
+            background.Rect(0, PageH - BandH, PageW, BandH, HeaderInk);
+            background.Rect(0, PageH - BandH - 1.2 * Mm, PageW, 1.2 * Mm, accent);
+            foreach (var op in background.Ops)
+            {
+                op(page, fonts);
+            }
+
             var frame = new Canvas();
-            frame.Rect(0, PageH - BandH, PageW, BandH, brand);
-            frame.Rect(0, PageH - BandH - 1.2 * Mm, PageW, 1.2 * Mm, accent);
             var drewLogo = false;
             if (logo is not null && logoSize is { W: > 0, H: > 0 } size)
             {
-                var h = 8 * Mm;
-                var w = Math.Min(h * size.W / size.H, 60 * Mm);
+                var h = Math.Min(10 * Mm, 58 * Mm * size.H / size.W);
+                var w = h * size.W / size.H;
                 var rect = new PdfRectangle(Margin, PageH - BandH / 2 - h / 2, Margin + w, PageH - BandH / 2 + h / 2);
                 try
                 {
@@ -573,8 +582,8 @@ public static class EmployeePdf
                 frame.Text(Margin, PageH - BandH / 2 - 5, metrics.Printable(b.Company, Face.Bold), Face.Bold, 16, White);
             }
 
-            frame.Text(PageW - Margin, PageH - BandH / 2 + 1, Title, Face.Bold, 13, White, right: true, m: metrics);
-            frame.Text(PageW - Margin, PageH - BandH / 2 - 10, period, Face.Regular, 8.5, White, right: true, m: metrics);
+            frame.Text(PageW - Margin, PageH - BandH / 2 + 1, Title, Face.Bold, 17, White, right: true, m: metrics);
+            frame.Text(PageW - Margin, PageH - BandH / 2 - 13, period, Face.Regular, 9, HeaderMuted, right: true, m: metrics);
             frame.Line(Margin, 13 * Mm, PageW - Margin, 13 * Mm, 1, LineColor);
             frame.Text(Margin, 9 * Mm, footerLeft, Face.Regular, 7.5, Muted);
             frame.Text(PageW - Margin, 9 * Mm, $"Generated {r.Generated} · Page {i + 1} of {layout.Pages.Count}", Face.Regular, 7.5, Muted, right: true, m: metrics);

@@ -170,7 +170,11 @@ public sealed partial class WfoService(IAtsDb db, AttendanceData data, ScopeServ
         var today = data.Today;
         var policy = Policies.Wfo(await Policies.GetAsync(db, ct).ConfigureAwait(false));
         var ed = (await ClassifyRangeAsync([employee], start.AddDays(-WeekPad), end.AddDays(WeekPad), ct: ct).ConfigureAwait(false))[employee.Id];
-        return WfoRangeSummary.Of(Summarize(ed, start, end, today, policy));
+        var summary = WfoRules.SummarizeWfo(ed.Days.Select(PolicyDayOf), start, end, today, policy,
+                                           ed.Calendar.Scheduled, useFullMonthTarget: true);
+        var calendarWorkingDays = ed.Days.Count(d => d.Date >= start && d.Date <= end &&
+            OfficeTime.IsoWeekday(d.Date) <= 5 && !ed.Calendar.Holidays.ContainsKey(d.Date));
+        return WfoRangeSummary.Of(summary, calendarWorkingDays);
     }
 
     public async Task<List<WfoRow>> RowsForAsync(IReadOnlyList<User> employees, DateOnly start, DateOnly end, DateOnly today, WfoPolicy policy,

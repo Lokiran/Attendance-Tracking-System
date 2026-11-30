@@ -86,6 +86,8 @@ public static class SettingsLoader
             ReportLogoFile = r.String("REPORT_LOGO_FILE", ""),
             ReportBrandColor = r.String("REPORT_BRAND_COLOR", "#0F172A"),
             ReportAccentColor = r.String("REPORT_ACCENT_COLOR", "#2563EB"),
+            ReportPdfBrandColor = r.String("REPORT_PDF_BRAND_COLOR", "#1E3A5F"),
+            ReportPdfAccentColor = r.String("REPORT_PDF_ACCENT_COLOR", "#38BDF8"),
             LogLevel = r.String("LOG_LEVEL", "INFO"),
             WfoMappingFile = r.String("WFO_MAPPING_FILE", ""),
             EnvFile = envFile,
@@ -205,6 +207,7 @@ public static class SettingsLoader
         DirectoryCreateUsers = s.DirectoryCreateUsers,
         MaxReportDays = s.MaxReportDays, ReportCompanyName = s.ReportCompanyName, ReportLogoFile = s.ReportLogoFile,
         ReportBrandColor = s.ReportBrandColor, ReportAccentColor = s.ReportAccentColor, LogLevel = s.LogLevel,
+        ReportPdfBrandColor = s.ReportPdfBrandColor, ReportPdfAccentColor = s.ReportPdfAccentColor,
         WfoMappingFile = s.WfoMappingFile, EnvFile = s.EnvFile, BaseDirectory = s.BaseDirectory,
     };
 

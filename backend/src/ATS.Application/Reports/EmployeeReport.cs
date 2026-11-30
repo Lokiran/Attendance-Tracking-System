@@ -26,7 +26,8 @@ public sealed record ReportMonth(MonthOut Figures, int NoTimesheetDays)
 /// (day records, the summary and the WFO policy figures) and the same access rule as the CSV export.
 /// </summary>
 public sealed record EmployeeReport(User Employee, DateOnly Start, DateOnly End, DateTimeOffset GeneratedAt, IReadOnlyList<DayRecord> Records,
-                                    Summary Summary, WfoRangeSummary Wfo, IReadOnlyList<ReportMonth> Months, ReportBrand Brand, TimeZoneInfo Zone)
+                                    Summary Summary, WfoRangeSummary Wfo, IReadOnlyList<ReportMonth> Months, ReportBrand Brand, TimeZoneInfo Zone,
+                                    IReadOnlyDictionary<DateOnly, string> Holidays)
 {
     public static readonly IReadOnlyDictionary<DayStatus, string> StatusLabel = new Dictionary<DayStatus, string>
     {

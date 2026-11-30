@@ -77,7 +77,25 @@ public sealed class AttendanceApiTests : IDisposable
 
         var current = await Get("/api/attendance/current");
         (current.GetProperty("timesheet_through").GetString(), current.GetProperty("schedule").GetProperty("required_minutes").GetInt32()).Should().Be(("2026-09-30", 480));
+        current.GetProperty("timesheet_months").EnumerateArray().Select(m => m.GetString()).Should().Equal("2026-09-01");
         current.TryGetProperty("active_session", out _).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Wfo_calendar_working_days_exclude_weekends_and_holidays_without_a_timesheet()
+    {
+        _host.Clock.UtcNow = TestData.NoonIst(new DateOnly(2026, 11, 10));
+        var csrf = await _host.LoginAsync(Org.Admin);
+        const string holidays = "/api/admin/holidays";
+        (await _host.Send(HttpMethod.Post, holidays, csrf, new { name = "Gandhi Jayanti", holiday_date = "2026-10-02" }))
+            .Status.Should().Be(HttpStatusCode.Created);
+        (await _host.Send(HttpMethod.Post, holidays, csrf, new { name = "Saturday holiday", holiday_date = "2026-10-03" }))
+            .Status.Should().Be(HttpStatusCode.Created);
+
+        await _host.LoginAsync(Org.Rahul);
+        var s = await Get($"/api/attendance/employees/{Org.Rahul.Id}/summary?start=2026-10-01&end=2026-10-31");
+        var wfo = s.GetProperty("wfo");
+        (wfo.GetProperty("calendar_working_days").GetInt32(), wfo.GetProperty("wfo_days").GetInt32()).Should().Be((21, 0));
     }
 
     [Fact]

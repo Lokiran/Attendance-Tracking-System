@@ -134,6 +134,34 @@ public sealed class ReportTests : IDisposable
     }
 
     [Fact]
+    public async Task Pdf_places_logo_in_front_of_the_header_on_each_page()
+    {
+        var logo = Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllBytesAsync(logo, Convert.FromBase64String(
+                "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAAQSURBVBhXY/j///9/BmQAAD3UA/0BtXjLAAAAAElFTkSuQmCC"));
+            using var host = new AuthHost(new Dictionary<string, string?> { ["REPORT_LOGO_FILE"] = logo });
+            Seed(host);
+            await host.LoginAsync(host.Org.Rahul);
+            using var response = await host.Client.GetAsync(new Uri($"/api/reports/employee-attendance.pdf?{Period}&employee_id={host.Org.Rahul.Id}", UriKind.Relative));
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            using var pdf = PdfDocument.Open(await response.Content.ReadAsByteArrayAsync());
+            pdf.NumberOfPages.Should().BeGreaterThan(1);
+            foreach (var page in pdf.GetPages())
+            {
+                page.GetImages().Should().ContainSingle();
+                page.Operations.TakeWhile(op => op.Operator != "Do").Count(op => op.Operator == "B*")
+                    .Should().Be(2, "the header background and accent must be painted before the logo");
+            }
+        }
+        finally
+        {
+            File.Delete(logo);
+        }
+    }
+
+    [Fact]
     public async Task Exports_follow_the_same_access_rule_as_the_dashboards()
     {
         await _host.LoginAsync(Org.Rahul);

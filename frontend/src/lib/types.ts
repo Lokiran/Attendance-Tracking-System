@@ -98,7 +98,7 @@ export interface Summary {
   counted_days?: number;
   late_days: number;
   /** WFO figures for the same range (office days against the requirement, weekly breakdown). */
-  wfo?: (WfoSummary & { weekly_wfo_breakdown: WfoWeek[] }) | null;
+  wfo?: (WfoSummary & { weekly_wfo_breakdown: WfoWeek[]; calendar_working_days?: number }) | null;
 }
 
 export interface CurrentStatus {
@@ -115,6 +115,7 @@ export interface CurrentStatus {
   /** Last date any committed timesheet covers, and the last date one that lists me covers. */
   timesheet_through: string | null;
   my_timesheet_through: string | null;
+  timesheet_months?: string[];
   last_import_at: string | null;
 }
 

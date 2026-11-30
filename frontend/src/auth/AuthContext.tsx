@@ -144,8 +144,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [me.data, me.isLoading, notice, login, devLogin, logout]);
 
-  if (me.isError) {
-    // Backend unreachable on first load: show a clear message rather than a blank screen.
+  if (me.isError && me.data === undefined) {
+    // A failed background refresh leaves the last known session available. A confirmed 401 still clears it.
     return (
       <div className="flex min-h-screen items-center justify-center p-6">
         <div className="max-w-md rounded-xl border border-line bg-surface p-6 text-center">

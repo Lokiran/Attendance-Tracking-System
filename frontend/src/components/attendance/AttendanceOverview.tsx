@@ -1,14 +1,20 @@
 import { clsx } from "clsx";
-import { ArrowUpRight, Building2, CalendarCheck2, CalendarX2, Clock3, Gauge, Home, Plane, PartyPopper, AlarmClock } from "lucide-react";
+import { ArrowUpRight, Building2, CalendarCheck2, CalendarX2, Clock3, Gauge, Home, Plane, PartyPopper } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Card } from "@/components/ui/Card";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { bandMessage, bandOf, WFO_NEAR_DAYS, WfoBandPill, WfoTargetBar } from "@/components/wfo/WfoParts";
+import { bandMessage, WfoBandPill, WfoTargetBar } from "@/components/wfo/WfoParts";
+import { addDays, isoWeekday } from "@/lib/dates";
 import { formatMinutes, formatPercent } from "@/lib/format";
-import type { DayStatus, Summary } from "@/lib/types";
+import { useOrganisationHolidays } from "@/lib/queries";
+import type { DayStatus, Summary, WfoBand } from "@/lib/types";
 
 const days = (n: number) => (n === 1 ? "1 day" : `${n} days`);
+const MINIMUM_OFFICE_MINUTES = 4 * 60;
+const GREEN_OFFICE_MINUTES = 7 * 60;
+const WFO_TARGET_DAYS = 12;
+const WFO_ORANGE_MINIMUM_DAYS = 7;
 
 /** What a click on a panel opens. */
 export type OverviewTarget = "wfo" | "hours" | "days";
@@ -30,7 +36,7 @@ function Panel({ title, icon, badge, value, unit, bar, caption, footer, onOpen, 
   onOpen?: () => void;
   active?: boolean;
   openLabel: string;
-  cols?: 3 | 4;
+  cols?: 2 | 4;
 }) {
   const top = (
     <>
@@ -69,7 +75,7 @@ function Panel({ title, icon, badge, value, unit, bar, caption, footer, onOpen, 
       ) : (
         <div className="px-5 pb-4 pt-5">{top}</div>
       )}
-      <div className={clsx("mt-auto grid gap-1 border-t border-line px-3 py-2.5", cols === 3 ? "grid-cols-3" : "grid-cols-4")}>{footer}</div>
+      <div className={clsx("mt-auto grid gap-1 border-t border-line px-3 py-2.5", cols === 2 ? "grid-cols-2" : "grid-cols-4")}>{footer}</div>
     </Card>
   );
 }
@@ -131,6 +137,8 @@ export function AttendanceOverview({ s, onOpen, active, onFilter, filter }: {
   onFilter?: (f: { status?: DayStatus | ""; exceptions?: boolean }) => void;
   filter?: { status: DayStatus | ""; exceptions: boolean };
 }) {
+  const needsCalendarCount = !!s?.wfo && s.wfo.calendar_working_days === undefined;
+  const holidays = useOrganisationHolidays(needsCalendarCount ? s.start : "", needsCalendarCount ? s.end : "");
   if (!s) {
     return (
       <div className="grid gap-4 lg:grid-cols-3">
@@ -139,9 +147,24 @@ export function AttendanceOverview({ s, onOpen, active, onFilter, filter }: {
     );
   }
   const w = s.wfo;
-  const band = w ? bandOf(w.wfo_days, w.required_days, w.wfo_band) : null;
+  let workingDays = w?.calendar_working_days;
+  if (needsCalendarCount && holidays.data) {
+    const holidayDates = new Set(holidays.data.map((holiday) => holiday.holiday_date));
+    workingDays = 0;
+    for (let date = s.start; date <= s.end; date = addDays(date, 1)) {
+      if (isoWeekday(date) <= 5 && !holidayDates.has(date)) workingDays++;
+    }
+  }
+  const band: WfoBand | null = !w ? null
+    : w.wfo_days >= WFO_TARGET_DAYS ? "MET"
+    : w.wfo_days >= WFO_ORANGE_MINIMUM_DAYS ? "NEAR" : "BELOW";
+  const wfoShortfall = w ? Math.max(0, WFO_TARGET_DAYS - w.wfo_days) : 0;
+  const attendanceRate = w && workingDays ? (w.wfo_days / workingDays) * 100 : null;
   const shiftPerDay = s.expected_days ? Math.round(s.required_minutes / s.expected_days) : null;
   const avg = s.hours_days > 0 ? s.average_net_minutes : null;
+  const greenAverage = s.net_minutes >= GREEN_OFFICE_MINUTES * s.hours_days;
+  const meetsMinimum = s.net_minutes >= MINIMUM_OFFICE_MINUTES * s.hours_days;
+  const averageColor = greenAverage ? "var(--good)" : meetsMinimum ? "var(--warning)" : "var(--critical)";
   const toggle = (status: DayStatus) => onFilter?.({ status: filter?.status === status ? "" : status, exceptions: false });
   const filterProps = (status: DayStatus) => onFilter ? { onClick: () => toggle(status), pressed: filter?.status === status } : {};
 
@@ -151,22 +174,19 @@ export function AttendanceOverview({ s, onOpen, active, onFilter, filter }: {
         <Panel
           title="Work from office"
           icon={<Building2 className="size-4" />}
-          badge={<span title={`On target: ${w.required_days}+ days · Close: up to ${WFO_NEAR_DAYS} short · Below target: more than ${WFO_NEAR_DAYS} short`}><WfoBandPill band={band} /></span>}
+          badge={<span title="12 or more days: On target · 7–11 days: Close · 0–6 days: Below target"><WfoBandPill band={band} /></span>}
           value={w.wfo_days}
-          unit={`of ${w.required_days} days required`}
-          bar={<WfoTargetBar wfo={w.wfo_days} required={w.required_days} band={band} label={`WFO days: ${w.wfo_days} of ${w.required_days} required`} />}
-          caption={<>
-            {bandMessage(w.wfo_days, w.required_days)}
-            {w.required_days < 12 && w.working_days > 0 && <span className="text-ink-3"> · prorated for this period</span>}
-          </>}
+          unit={`of ${WFO_TARGET_DAYS} days required`}
+          bar={<WfoTargetBar wfo={w.wfo_days} required={WFO_TARGET_DAYS} band={band} label={`WFO days: ${w.wfo_days} of ${WFO_TARGET_DAYS} required`} />}
+          caption={bandMessage(w.wfo_days, WFO_TARGET_DAYS)}
           onOpen={onOpen && (() => onOpen("wfo"))}
           active={active === "wfo"}
           openLabel="Work from office: show week by week"
-          cols={3}
+          cols={2}
           footer={<>
-            <Stat label="Working days" value={w.working_days} title="Scheduled working days in the period (not holidays, leave or weekly offs)" />
-            <Stat label="WFO share" value={formatPercent(w.wfo_percentage)} title="Office days out of working days" />
-            <Stat label={w.shortfall_days > 0 ? "Short by" : "Required"} value={w.shortfall_days > 0 ? days(w.shortfall_days) : w.required_days} />
+            <Stat label="Working days" value={workingDays ?? "—"}
+              title={needsCalendarCount ? "Monday through Friday, excluding organisation holidays" : "Monday through Friday, excluding applicable holidays"} />
+            <Stat label={wfoShortfall ? "Short by" : "Required"} value={wfoShortfall ? days(wfoShortfall) : WFO_TARGET_DAYS} />
           </>}
         />
       ) : (
@@ -177,22 +197,23 @@ export function AttendanceOverview({ s, onOpen, active, onFilter, filter }: {
       <Panel
         title="Average office hours"
         icon={<Clock3 className="size-4" />}
+        badge={avg !== null && (
+          <span className="whitespace-nowrap rounded-full border border-line px-2 py-0.5 text-xs font-medium" style={{ color: averageColor }}>
+            {greenAverage ? "7h target met" : meetsMinimum ? "Minimum met" : "Below minimum"}
+          </span>
+        )}
         value={avg !== null ? formatMinutes(avg) : <span className="text-2xl font-medium text-ink-2">Not recorded</span>}
         unit={avg !== null ? (shiftPerDay ? `per day · shift ${formatMinutes(shiftPerDay)}` : "per day") : undefined}
-        bar={avg !== null && shiftPerDay ? <Bar value={avg} max={shiftPerDay} label="Average office hours against the shift" /> : undefined}
+        bar={avg !== null ? <Bar value={avg} max={GREEN_OFFICE_MINUTES} label="Average office hours toward 7 hours" color={averageColor} /> : undefined}
         caption={avg !== null
-          ? <>Recorded on {days(s.hours_days)}: {formatMinutes(s.net_minutes)} of {formatMinutes(s.hours_required_minutes)}</>
+          ? <>Recorded on {days(s.hours_days)}: {formatMinutes(s.net_minutes)}.</>
           : <span className="text-ink-3">Not in this timesheet. Hours show when it has In / Out times.</span>}
         onOpen={onOpen && avg !== null ? () => onOpen("hours") : undefined}
         active={active === "hours"}
         openLabel="Average office hours: show hours per day"
-        cols={3}
+        cols={2}
         footer={<>
-          <Stat label={shiftPerDay !== null ? `${days(s.expected_days)} × ${formatMinutes(shiftPerDay)}` : "Required this period"}
-            value={formatMinutes(s.required_minutes)} title="Required this period" />
-          <Stat label="Late days" value={s.late_days} icon={<AlarmClock className="size-3.5" />} color="var(--serious)"
-            {...(onFilter ? { onClick: () => onFilter({ status: "", exceptions: !filter?.exceptions }), pressed: !!filter?.exceptions } : {})}
-            title="Days with an exception (late arrival, short hours): click to list them" />
+          <Stat label="Required this period" value="4h" title="Minimum average office hours per day" />
           <Stat label={s.variance_minutes < 0 ? "Below shift" : "Above shift"} value={avg !== null ? formatMinutes(Math.abs(s.variance_minutes)) : "—"}
             title="Recorded office time against the shift hours of the same days" />
         </>}
@@ -201,9 +222,9 @@ export function AttendanceOverview({ s, onOpen, active, onFilter, filter }: {
       <Panel
         title="Attendance"
         icon={<Gauge className="size-4" />}
-        value={formatPercent(s.attendance_percentage)}
-        unit={`${s.present_days} of ${days(s.counted_days ?? s.expected_days)}`}
-        bar={<Bar value={s.attendance_percentage ?? 0} max={100} label="Attendance rate" />}
+        value={formatPercent(attendanceRate)}
+        unit={w && workingDays !== undefined ? `${w.wfo_days} of ${workingDays} working days` : undefined}
+        bar={<Bar value={attendanceRate ?? 0} max={100} label="Attendance rate" />}
         caption={s.no_timesheet_days
           ? <span className="text-ink-3">{days(s.no_timesheet_days)} not in a timesheet yet</span>
           : <span className="text-ink-3">Click a count below to list those days</span>}

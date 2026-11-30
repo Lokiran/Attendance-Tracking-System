@@ -41,10 +41,14 @@ public sealed class AttendanceService(IAtsDb db, AttendanceData data, WfoService
         var latest = await db.AttendanceUploads.Where(u => u.CommittedAt != null).OrderByDescending(u => u.CommittedAt)
             .Select(u => u.CommittedAt).FirstOrDefaultAsync(ct).ConfigureAwait(false);
         var mine = (await data.CoverageAsync([employee.Id], ct).ConfigureAwait(false)).GetValueOrDefault(employee.Id);
+        var periods = await db.AttendanceUploads
+            .Where(u => u.Status == UploadStatus.Committed && u.PeriodStart != null && u.PeriodEnd != null)
+            .Select(u => new { Start = u.PeriodStart!.Value, End = u.PeriodEnd!.Value }).Distinct().ToListAsync(ct).ConfigureAwait(false);
+        var months = periods.SelectMany(p => WfoRules.CalendarMonths(p.Start, p.End).Select(m => m.First)).Distinct().Order().ToList();
         return new CurrentStatusOut(now, today, settings.OfficeTimezone,
                                     ScheduleBrief.Of(AttendanceRules.ResolveSchedule(schedules, AttendanceData.EmployeeDataOf(employee), today)),
-                                    await Timesheets.LatestImportThroughAsync(db, ct).ConfigureAwait(false),
-                                    mine is { Items.Count: > 0 } ? mine.Items[^1].End : null, latest);
+                                    periods.Count == 0 ? null : periods.Max(p => p.End),
+                                    mine is { Items.Count: > 0 } ? mine.Items[^1].End : null, latest, months);
     }
 
     /// <summary>The work schedule that applies to the employee on a day (null when nothing applies).</summary>

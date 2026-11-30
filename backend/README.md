@@ -98,9 +98,10 @@ dotnet run --project src\ATS.Api -- schema-catalog out.json  # write the schema 
 ## Reports
 
 CSV reports, one employee's attendance as xlsx or PDF, and the WFO workbook, under `/api/reports/*` and
-`/api/org/wfo/export.xlsx`. The PDF and the xlsx use `REPORT_COMPANY_NAME`, `REPORT_LOGO_FILE` (PNG or JPEG, for the
-coloured header band, so a light logo), `REPORT_BRAND_COLOR` and `REPORT_ACCENT_COLOR`; without them they use the app's
-navy and print no logo. The PDF uses the standard PDF fonts (no font files needed).
+`/api/org/wfo/export.xlsx`. Reports use `REPORT_COMPANY_NAME` for the company name. The PDF uses a light PNG or JPEG
+from `REPORT_LOGO_FILE` on its dark header and takes its section and accent colors from `REPORT_PDF_BRAND_COLOR`
+and `REPORT_PDF_ACCENT_COLOR`, which default to navy and sky blue. Excel uses `REPORT_BRAND_COLOR` and
+`REPORT_ACCENT_COLOR`. The PDF uses standard PDF fonts.
 
 ## Management commands
 

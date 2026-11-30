@@ -97,6 +97,10 @@ public sealed class AtsSettings
 
     public string ReportAccentColor { get; init; } = "#2563EB";
 
+    public string ReportPdfBrandColor { get; init; } = "#1E3A5F";
+
+    public string ReportPdfAccentColor { get; init; } = "#38BDF8";
+
     public string LogLevel { get; init; } = "INFO";
 
     /// <summary>WFO_MAPPING_FILE (absolute, or relative to <see cref="BaseDirectory"/>); empty: the bundled file.</summary>

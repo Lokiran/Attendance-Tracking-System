@@ -7,10 +7,16 @@ import { Modal } from "@/components/ui/Modal";
 import { TableSkeleton } from "@/components/ui/Skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/States";
 import { ExceptionTags, STATUS_META, StatusBadge } from "@/components/ui/StatusBadge";
-import { addDays, isoWeekday, minDate, todayInOffice } from "@/lib/dates";
+import { addDays, endOfMonth, isoWeekday, minDate, startOfMonth, todayInOffice } from "@/lib/dates";
 import { clockTime, duration, formatDate, formatDateTime, formatMinutes, minutesOfDay, signedMinutes, STATUS_LABEL } from "@/lib/format";
-import { useDayDetail, useEmployeeDays } from "@/lib/queries";
+import { useDayDetail, useEmployeeDays, useOrganisationHolidays } from "@/lib/queries";
 import type { DayRecord, WfoSource } from "@/lib/types";
+
+const HOLIDAY_DESCRIPTIONS: ReadonlyMap<string, string> = new Map([
+  ["Gandhi Jayanti", "Commemorates the birth of Mahatma Gandhi and his commitment to nonviolence."],
+  ["Deepavali", "The festival of lights celebrates the triumph of light over darkness."],
+  ["Christmas", "Commemorates the birth of Jesus Christ."],
+]);
 
 const SOURCE_LABEL: Record<WfoSource, string> = {
   MANUAL_OVERRIDE: "Set by HR (override)",
@@ -159,17 +165,24 @@ function headline(rec: DayRecord): string {
 
 /** One day: what happened, against the shift and the person's average, the week around it, and the timesheet
  *  entry behind it. Arrow keys (or the buttons) move to the previous / next day. */
-export function DayDetailModal({ employeeId, date, onClose, onNavigate, averageMinutes }: {
+export function DayDetailModal({ employeeId, date, onClose, onNavigate, averageMinutes, holidaysOnly = false }: {
   employeeId: number;
   date: string | null;
   onClose: () => void;
   onNavigate?: (date: string) => void;
   averageMinutes?: number | null;
+  holidaysOnly?: boolean;
 }) {
-  const detail = useDayDetail(employeeId, date);
+  const today = todayInOffice();
+  const future = !!date && date > today;
+  const calendarOnly = future || holidaysOnly;
+  const detail = useDayDetail(employeeId, calendarOnly ? null : date);
+  const holidays = useOrganisationHolidays(date ? startOfMonth(date) : "", date ? endOfMonth(date) : "");
   const rec = detail.data?.record;
   const ts = detail.data?.timesheet;
-  const today = todayInOffice();
+  const organisationHoliday = holidays.data?.find((holiday) => holiday.holiday_date === date);
+  const holidayName = organisationHoliday?.name ?? rec?.holiday_name;
+  const holidayDescription = holidayName ? HOLIDAY_DESCRIPTIONS.get(holidayName) : undefined;
   const canNext = !!date && addDays(date, 1) <= today;
 
   useEffect(() => {
@@ -196,7 +209,7 @@ export function DayDetailModal({ employeeId, date, onClose, onNavigate, averageM
       onClose={onClose}
       size="lg"
       title={date ? formatDate(date, { weekday: "long" }) : ""}
-      description={rec ? headline(rec) : "What the imported timesheets say about this day"}
+      description={holidayName ?? (rec ? headline(rec) : holidaysOnly ? "Attendance timesheet pending" : future ? "Upcoming date" : "What the imported timesheets say about this day")}
       footer={onNavigate && date ? (
         <div className="flex w-full items-center justify-between gap-2">
           <Button variant="ghost" size="sm" icon={<ChevronLeft className="size-4" />} onClick={() => onNavigate(addDays(date, -1))}>Previous day</Button>
@@ -205,17 +218,24 @@ export function DayDetailModal({ employeeId, date, onClose, onNavigate, averageM
         </div>
       ) : undefined}
     >
-      {detail.isError ? (
+      {detail.isError && !holidayName ? (
         <ErrorState error={detail.error} onRetry={() => detail.refetch()} />
-      ) : detail.isLoading ? (
+      ) : (detail.isLoading || holidays.isLoading) && !holidayName ? (
         <TableSkeleton rows={4} />
       ) : (
         <div className="space-y-4">
-          {rec && (
+          {holidayName && (
+            <section className="space-y-2 rounded-lg border border-line bg-surface-2 p-4" aria-label="Holiday information">
+              <StatusBadge status="HOLIDAY" />
+              {holidayDescription && <p className="text-sm text-ink">{holidayDescription}</p>}
+              {organisationHoliday && <p className="text-sm text-ink-2">Organisation-wide holiday. No leave application is needed.</p>}
+            </section>
+          )}
+
+          {rec && (!holidayName || (ts && rec.status !== "HOLIDAY")) && (
             <div className="flex flex-wrap items-center gap-2">
               <StatusBadge status={rec.status} />
               {rec.exceptions.length > 0 && <ExceptionTags codes={rec.exceptions} />}
-              {rec.holiday_name && rec.status !== "HOLIDAY" && <span className="text-xs text-ink-2">Holiday: {rec.holiday_name}</span>}
             </div>
           )}
 
@@ -239,7 +259,7 @@ export function DayDetailModal({ employeeId, date, onClose, onNavigate, averageM
 
           {inMin !== null && <DayTimeline inMin={inMin} outMin={outMin} shift={shift} lateAfter={lateAfter} />}
 
-          {date && <WeekAround employeeId={employeeId} date={date} onNavigate={onNavigate ?? (() => undefined)} />}
+          {date && !calendarOnly && (!holidayName || ts) && <WeekAround employeeId={employeeId} date={date} onNavigate={onNavigate ?? (() => undefined)} />}
 
           {ts ? (
             <dl className="grid grid-cols-2 gap-3 rounded-lg border border-line p-4 sm:grid-cols-3">
@@ -262,7 +282,7 @@ export function DayDetailModal({ employeeId, date, onClose, onNavigate, averageM
               )}
             </dl>
           ) : (
-            rec?.status !== "WEEKEND" && rec?.status !== "HOLIDAY" && (
+            !calendarOnly && !holidayName && rec?.status !== "WEEKEND" && rec?.status !== "HOLIDAY" && (
               <EmptyState
                 title="Not in any timesheet"
                 description={rec?.status === "NO_TIMESHEET" ? "No timesheet covering this day has been imported yet." : "The imported timesheets have no entry for this person on this day."}

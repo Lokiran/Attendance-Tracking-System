@@ -1,4 +1,5 @@
 import type { CurrentStatus, DayRecord, EmployeeRow, MonthSummary, Overview, PeriodStats, Summary, Trends } from "@/lib/types";
+import { todayInOffice } from "@/lib/dates";
 
 export const summary: Summary = {
   start: "2026-10-01",
@@ -25,7 +26,7 @@ export const summary: Summary = {
   wfo: {
     working_days: 17, standard_days: 18, wfo_days: 14, wfh_days: 3, office_days_below_minimum: 0, leave_days: 1,
     holiday_days: 0, weekoff_days: 7, required_days: 12, shortfall_days: 0, wfo_percentage: 82.4,
-    compliance: "COMPLIANT", wfo_band: "MET",
+    compliance: "COMPLIANT", wfo_band: "MET", calendar_working_days: 19,
     weekly_wfo_breakdown: [{ week_start: "2026-10-05", week_end: "2026-10-11", label: "05 Oct – 11 Oct", working_days: 5, wfo_days: 4, required: 3, status: "MET", shortfall: 0 }],
   },
 };
@@ -80,7 +81,7 @@ export const months: MonthSummary[] = [
 /** Routes shared by every page that renders the employee dashboard. */
 export function employeeRoutes() {
   return {
-    "/attendance/current": current(),
+    "/attendance/current": current(todayInOffice()),
     "/attendance/employees/5/summary": summary,
     "/attendance/employees/5/days": (url: URL) => ({
       items: [

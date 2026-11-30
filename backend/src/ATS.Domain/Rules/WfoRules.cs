@@ -267,7 +267,7 @@ public static class WfoRules
     /// the schedule has work on a date (ignoring holidays), for any date.
     /// </summary>
     public static WfoSummary SummarizeWfo(IEnumerable<PolicyDay> days, DateOnly start, DateOnly end, DateOnly today,
-                                          WfoPolicy policy, Func<DateOnly, bool> isScheduled)
+                                          WfoPolicy policy, Func<DateOnly, bool> isScheduled, bool useFullMonthTarget = false)
     {
         ArgumentNullException.ThrowIfNull(days);
         ArgumentNullException.ThrowIfNull(isScheduled);
@@ -308,10 +308,16 @@ public static class WfoRules
             }
         }
 
-        // Per calendar month: min_days_per_month scaled by how many of the month's standard days are completed
-        // scheduled working days of the period; a multi-month period adds them up.
+        // Dashboard ranges spanning a calendar month receive its full target. The current month counts
+        // when selected through today. Other ranges prorate by completed scheduled working days.
         foreach (var (mStart, mEnd) in CalendarMonths(start, end))
         {
+            if (useFullMonthTarget && start <= mStart && mStart <= today && end >= Min(mEnd, today))
+            {
+                s.RequiredDays += policy.MinDaysPerMonth;
+                continue;
+            }
+
             var standard = Dates(mStart, mEnd).Count(d => byDate.TryGetValue(d, out var p) ? p.Scheduled : isScheduled(d));
             var done = completed.Count(d => mStart <= d.Date && d.Date <= mEnd && IsScheduledWorkingDay(d));
             if (standard != 0)

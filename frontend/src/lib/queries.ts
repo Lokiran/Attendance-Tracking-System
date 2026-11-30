@@ -10,6 +10,7 @@ import type {
   EmployeeRow,
   EmployeeWfo,
   ExceptionsResponse,
+  Holiday,
   ManagerStats,
   OrgWfo,
   Overview,
@@ -36,6 +37,15 @@ export type ScopeParams = {
 };
 
 const live = { refetchInterval: DASHBOARD_REFRESH_MS, placeholderData: keepPreviousData } as const;
+
+export function useOrganisationHolidays(start: string, end: string) {
+  return useQuery({
+    queryKey: ["holidays", "organisation", start, end],
+    queryFn: () => api.get<Holiday[]>("/holidays", { start, end }),
+    enabled: !!start && !!end,
+    select: (holidays) => holidays.filter((holiday) => holiday.department_id === null),
+  });
+}
 
 export function useCurrentStatus() {
   return useQuery({

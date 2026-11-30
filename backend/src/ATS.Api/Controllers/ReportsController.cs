@@ -94,7 +94,7 @@ public sealed partial class ReportsController(ReportService reports, AttendanceD
         return Export("employee-attendance", new() { ["employee_id"] = id, ["start"] = start, ["end"] = end, ["format"] = "pdf" }, async () =>
         {
             var report = await reports.GatherAsync(user, id, start, end, ct).ConfigureAwait(false);
-            return new ReportFile(ReportService.FileName(report, "pdf"), EmployeePdf.Build(report));
+            return new ReportFile(ReportService.FileName(report, "pdf"), EmployeePdf.Build(report with { Brand = reports.PdfBrand(report.Brand) }));
         }, "application/pdf");
     }
 

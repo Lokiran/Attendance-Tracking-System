@@ -204,6 +204,16 @@ public sealed class WfoRulesTests
     }
 
     [Fact]
+    public void Full_dashboard_month_has_a_target_even_without_a_schedule()
+    {
+        var days = new[] { new PolicyDay(Nov(2), O, 480, false) };
+        var s = WfoRules.SummarizeWfo(days, NovStart, NovEnd, NovEnd.AddDays(1), Policy,
+                                     _ => false, useFullMonthTarget: true);
+
+        (s.WfoDays, s.RequiredDays, s.ShortfallDays, s.Compliance).Should().Be((1, 12, 11, "NON_COMPLIANT"));
+    }
+
+    [Fact]
     public void Fully_compliant_month_three_days_a_week()
     {
         var wd = WeekdaysOf(NovStart, NovEnd);

@@ -1,14 +1,15 @@
-import { CalendarX2, Clock3, Gauge, Home, UserCheck, Users } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUp, CalendarDays, CalendarX2, Clock3, Gauge, Home, UserCheck, Users } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { AttendanceTrendChart, EXCEPTION_SERIES, ExceptionTrendChart, RankedBarChart, TEAM_STACK, TeamDailyChart } from "@/components/charts/Charts";
 import { ChartCard, Legend } from "@/components/charts/ChartCard";
+import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { DataTable, Pagination, type Column, type SortState } from "@/components/ui/DataTable";
 import { DateRangeFilter } from "@/components/ui/DateRangeFilter";
 import { Input, SearchInput, Select } from "@/components/ui/Fields";
-import { ExportButton, LastUpdated, Tabs } from "@/components/ui/Misc";
+import { Avatar, ExportButton, LastUpdated, Tabs } from "@/components/ui/Misc";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { EmptyState, ErrorState } from "@/components/ui/States";
 import { ExceptionTags, StatusBadge } from "@/components/ui/StatusBadge";
@@ -20,6 +21,10 @@ import { useEmployeeRows, useExceptions, useOverview, useTeamTrends, type ScopeP
 import type { DayStatus, EmployeeRow, ExceptionRow } from "@/lib/types";
 
 const RANKED_LIMIT = 12;
+const MEMBER_SORTS: Array<[string, string]> = [
+  ["name", "Employee name"], ["code", "Employee ID"], ["department", "Department"], ["status", "Day status"],
+  ["first_in", "Arrival time"], ["net_minutes", "Office hours"], ["attendance_percentage", "Attendance"], ["exceptions", "Exceptions"],
+];
 
 const CARD_FILTER: Record<string, DayStatus> = { present: "PRESENT", wfh: "WFH", absent: "ABSENT", pending: "NO_TIMESHEET" };
 
@@ -71,21 +76,77 @@ export function TeamDashboardView({ scope, title, description, breadcrumb, extra
       header: "Employee",
       sortable: true,
       cell: (r) => (
-        <Link to={employeeLink(r.employee_id)} className="font-medium text-ink hover:text-brand-text hover:underline" onClick={(e) => e.stopPropagation()}>
-          {r.full_name}
-          {r.job_title && <span className="block text-xs font-normal text-ink-3">{r.job_title}</span>}
+        <div className="flex min-w-52 items-center gap-3 py-1">
+          <Avatar name={r.full_name} />
+          <div className="min-w-0 space-y-0.5">
+            <Link to={employeeLink(r.employee_id)} className="font-semibold text-ink hover:text-brand-text hover:underline" onClick={(e) => e.stopPropagation()}>
+              {r.full_name}
+            </Link>
+            {(r.job_title || r.department_name) && <p className="text-xs text-ink-2">{[r.job_title, r.department_name].filter(Boolean).join(" · ")}</p>}
+            <p className="tabular text-[11px] text-ink-3">{r.employee_code}</p>
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "status", header: "Selected day", sortable: true,
+      cell: (r) => (
+        <div className="min-w-32 space-y-1">
+          <StatusBadge status={r.day.status} />
+          {(r.day.first_in || r.day.last_out) && (
+            <p className="tabular whitespace-nowrap text-xs text-ink-3">
+              {r.day.first_in && <span>In {formatTime(r.day.first_in)}</span>}
+              {r.day.first_in && r.day.last_out && " · "}
+              {r.day.last_out && <span>Out {formatTime(r.day.last_out)}</span>}
+            </p>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: "net_minutes", header: "Office hours", sortable: true,
+      cell: (r) => r.period.hours_days ? (
+        <div className="whitespace-nowrap">
+          <p className="tabular font-semibold">{formatMinutes(r.period.net_minutes)}</p>
+          <p className="mt-0.5 text-xs text-ink-3">Across {r.period.hours_days} recorded {r.period.hours_days === 1 ? "day" : "days"}</p>
+        </div>
+      ) : <span className="whitespace-nowrap text-xs text-ink-3">Not recorded</span>,
+    },
+    {
+      key: "attendance_percentage", header: "Attendance", sortable: true,
+      cell: (r) => {
+        const rate = r.period.attendance_percentage;
+        if (rate === null) return <span className="whitespace-nowrap text-xs text-ink-3">No attendance data</span>;
+        const counted = r.period.counted_days ?? r.period.expected_days;
+        return (
+          <div className="min-w-32 space-y-1">
+            <div className="flex items-baseline justify-between gap-2 whitespace-nowrap">
+              <span className="tabular font-semibold">{formatPercent(rate)}</span>
+              <span className="tabular text-xs text-ink-3">{r.period.present_days} / {counted} days</span>
+            </div>
+            <div className="h-1.5 overflow-hidden rounded-full bg-surface-3" aria-hidden>
+              <div className="h-full rounded-full bg-brand" style={{ width: `${Math.max(0, Math.min(100, rate))}%` }} />
+            </div>
+          </div>
+        );
+      },
+    },
+    {
+      key: "exceptions", header: "Exceptions", sortable: true,
+      cell: (r) => r.exception_count > 0
+        ? <span className="tabular inline-flex rounded-full border border-line bg-surface-2 px-2.5 py-0.5 text-xs font-medium text-ink">{r.exception_count}</span>
+        : <span className="text-xs text-ink-3">None</span>,
+    },
+    {
+      key: "actions", header: "",
+      cell: (r) => (
+        <Link to={employeeLink(r.employee_id)} aria-label={`View attendance for ${r.full_name}`}
+          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5 text-xs font-semibold text-brand-text hover:bg-brand-soft"
+          onClick={(e) => e.stopPropagation()}>
+          View <ArrowRight className="size-3.5" aria-hidden />
         </Link>
       ),
     },
-    { key: "code", header: "Employee ID", sortable: true, cell: (r) => <span className="tabular">{r.employee_code}</span> },
-    { key: "department", header: "Department", sortable: true, cell: (r) => r.department_name ?? "—" },
-    { key: "first_in", header: "In", sortable: true, cell: (r) => <span className="tabular">{formatTime(r.day.first_in)}</span> },
-    { key: "out", header: "Out", cell: (r) => <span className="tabular">{formatTime(r.day.last_out)}</span> },
-    { key: "net_minutes", header: "Office hours (period)", sortable: true, align: "right", cell: (r) => (r.period.hours_days ? formatMinutes(r.period.net_minutes) : <span className="text-xs text-ink-3">Not recorded</span>) },
-    { key: "attendance_percentage", header: "Attendance", sortable: true, align: "right", cell: (r) => formatPercent(r.period.attendance_percentage) },
-    { key: "status", header: "Status", sortable: true, cell: (r) => <StatusBadge status={r.day.status} /> },
-    { key: "exceptions", header: "Exceptions", sortable: true, cell: (r) => (r.exception_count ? <span className="text-xs text-ink-2">{r.exception_count} in period</span> : <span className="text-xs text-ink-3">—</span>) },
-    { key: "actions", header: "", cell: (r) => <Link to={employeeLink(r.employee_id)} className="text-xs font-medium text-brand-text hover:underline" onClick={(e) => e.stopPropagation()}>View</Link> },
   ];
 
   const excColumns: Column<ExceptionRow>[] = [
@@ -138,6 +199,56 @@ export function TeamDashboardView({ scope, title, description, breadcrumb, extra
 
       {extra?.({ start, end, onDate })}
 
+      <Card className="overflow-hidden">
+        <CardHeader
+          className="items-center py-4"
+          title={<span className="flex flex-wrap items-center gap-2 text-base">
+            <Users className="size-4 text-brand-text" aria-hidden />
+            Team members
+            {rows.data && <span className="tabular rounded-full bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand-text">{rows.data.total}</span>}
+          </span>}
+          subtitle={<>Period totals for {formatDate(start)} – {formatDate(end)}</>}
+          actions={
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface-2 px-2.5 py-1.5 text-xs text-ink-2">
+              <CalendarDays className="size-3.5 text-ink-3" aria-hidden />
+              Status on {formatDate(onDate, { weekday: "short" })}
+            </span>
+          }
+        />
+        <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3 sm:px-5">
+          <SearchInput value={search} onChange={(v) => set({ q: v })} placeholder="Name or employee ID" label="Search employees" />
+          <Select aria-label="Filter by status" className="w-auto! max-w-full" value={status} onChange={(e) => set({ status: e.target.value })}>
+            <option value="">All statuses</option>
+            {(Object.keys(STATUS_LABEL) as DayStatus[]).map((s) => (
+              <option key={s} value={s}>{STATUS_LABEL[s]}</option>
+            ))}
+          </Select>
+          <div className="flex items-center gap-1">
+            <Select aria-label="Sort team members" className="w-auto! max-w-full" value={sort.sort} onChange={(e) => set({ sort: e.target.value, order: "asc" })}>
+              {MEMBER_SORTS.map(([key, label]) => <option key={key} value={key}>Sort: {label}</option>)}
+            </Select>
+            <Button variant="secondary" className="w-9 px-0!" aria-label={sort.order === "asc" ? "Sort descending" : "Sort ascending"}
+              icon={sort.order === "asc" ? <ArrowUp className="size-4" aria-hidden /> : <ArrowDown className="size-4" aria-hidden />}
+              onClick={() => set({ order: sort.order === "asc" ? "desc" : "asc" })} />
+          </div>
+          <div className="sm:ml-auto"><ExportButton path="/reports/team-attendance.csv" params={exportParams} /></div>
+        </div>
+        <DataTable
+          caption="Team attendance"
+          columns={columns}
+          rows={rows.data?.items}
+          rowKey={(r) => r.employee_id}
+          loading={rows.isFetching}
+          error={rows.error}
+          onRetry={() => rows.refetch()}
+          sort={sort}
+          onSort={(s) => set({ sort: s.sort, order: s.order })}
+          onRowClick={(r) => navigate(employeeLink(r.employee_id))}
+          empty={<EmptyState title={search || status ? "No employees match these filters" : "No team members in this scope"} description={search || status ? "Clear the search or status filter." : "People who report to this manager will appear here."} />}
+        />
+        {rows.data && <Pagination page={page} pageSize={10} total={rows.data.total} onPage={(p) => set({ page: p }, false)} />}
+      </Card>
+
       <div className="grid gap-5 xl:grid-cols-2">
         <ChartCard
           title="Daily team attendance"
@@ -189,40 +300,6 @@ export function TeamDashboardView({ scope, title, description, breadcrumb, extra
           <RankedBarChart unit="%" max={100} data={byAttendance.map((r) => ({ id: r.employee_id, label: r.full_name, value: r.period.attendance_percentage }))} onSelect={(id) => navigate(employeeLink(Number(id)))} />
         </ChartCard>
       </div>
-
-      <Card>
-        <CardHeader
-          title={"Team attendance · " + formatDate(onDate, { weekday: "short" })}
-          subtitle={"Status and in / out times on the selected date; hours and attendance over " + formatDate(start) + " – " + formatDate(end)}
-          actions={
-            <>
-              <SearchInput value={search} onChange={(v) => set({ q: v })} placeholder="Name or employee ID" label="Search employees" />
-              <label htmlFor="team-status" className="sr-only">Filter by status</label>
-              <Select id="team-status" className="w-44" value={status} onChange={(e) => set({ status: e.target.value })}>
-                <option value="">All statuses</option>
-                {(Object.keys(STATUS_LABEL) as DayStatus[]).map((s) => (
-                  <option key={s} value={s}>{STATUS_LABEL[s]}</option>
-                ))}
-              </Select>
-              <ExportButton path="/reports/team-attendance.csv" params={exportParams} />
-            </>
-          }
-        />
-        <DataTable
-          caption="Team attendance"
-          columns={columns}
-          rows={rows.data?.items}
-          rowKey={(r) => r.employee_id}
-          loading={rows.isFetching}
-          error={rows.error}
-          onRetry={() => rows.refetch()}
-          sort={sort}
-          onSort={(s) => set({ sort: s.sort, order: s.order })}
-          onRowClick={(r) => navigate(employeeLink(r.employee_id))}
-          empty={<EmptyState title={search || status ? "No employees match these filters" : "No team members in this scope"} description={search || status ? "Clear the search or status filter." : "People who report to this manager will appear here."} />}
-        />
-        {rows.data && <Pagination page={page} pageSize={10} total={rows.data.total} onPage={(p) => set({ page: p }, false)} />}
-      </Card>
 
       <div className="grid gap-5 xl:grid-cols-3">
         <ChartCard

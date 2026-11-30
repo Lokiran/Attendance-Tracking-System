@@ -11,6 +11,7 @@ using Ats.Domain;
 using Ats.Domain.Entities;
 using Ats.Domain.Rules;
 using ClosedXML.Excel;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace Ats.Application.Reports;
@@ -129,8 +130,14 @@ public sealed partial class ReportService(IAtsDb db, ScopeService scope, Attenda
         var summary = AttendanceRules.Summarize(records, start, end);
         var range = await wfo.RangeSummaryAsync(employee, start, end, ct).ConfigureAwait(false);
         var months = await attendance.MonthFiguresAsync(employee, records, start, end, ct).ConfigureAwait(false);
+        var holidays = await db.Holidays
+            .Where(h => h.HolidayDate >= start && h.HolidayDate <= end &&
+                        (h.DepartmentId == null || h.DepartmentId == employee.DepartmentId))
+            .OrderByDescending(h => h.DepartmentId != null).ThenBy(h => h.Id)
+            .Select(h => new { h.HolidayDate, h.Name }).ToListAsync(ct).ConfigureAwait(false);
         return new EmployeeReport(employee, start, end, clock.UtcNow, records, summary, range,
-                                  [.. months.Select(m => new ReportMonth(m.Month, m.NoTimesheetDays))], Brand(), Zone);
+                                  [.. months.Select(m => new ReportMonth(m.Month, m.NoTimesheetDays))], Brand(), Zone,
+                                  holidays.GroupBy(h => h.HolidayDate).ToDictionary(g => g.Key, g => g.First().Name));
     }
 
     /// <summary>Branding from the settings, never from the code (REPORT_COMPANY_NAME / LOGO_FILE / BRAND_COLOR / ACCENT_COLOR).</summary>
@@ -152,6 +159,12 @@ public sealed partial class ReportService(IAtsDb db, ScopeService scope, Attenda
 
         return new ReportBrand(settings.ReportCompanyName.Trim(), HexColor(settings.ReportBrandColor, "0F172A"), HexColor(settings.ReportAccentColor, "2563EB"), logo);
     }
+
+    public ReportBrand PdfBrand(ReportBrand brand) => brand with
+    {
+        Color = HexColor(settings.ReportPdfBrandColor, "1E3A5F"),
+        Accent = HexColor(settings.ReportPdfAccentColor, "38BDF8"),
+    };
 
     private static string HexColor(string? value, string fallback)
     {
