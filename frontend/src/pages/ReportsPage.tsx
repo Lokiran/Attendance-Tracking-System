@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { FileSpreadsheet } from "lucide-react";
+import { Building2, CalendarDays, FileSpreadsheet, Flag, Users, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 
 import { useAuth } from "@/auth/AuthContext";
@@ -15,12 +15,12 @@ import type { Department } from "@/lib/types";
 
 type ReportKind = "employee" | "team" | "department" | "monthly" | "exceptions";
 
-const REPORTS: { kind: ReportKind; title: string; description: string; adminOnly?: boolean }[] = [
-  { kind: "team", title: "Team attendance", description: "One row per employee: expected, present, absent, worked vs shift hours, variance and attendance %." },
-  { kind: "employee", title: "Employee attendance", description: "Daily records for one employee from the imported timesheets: status, in / out times, office hours, exceptions." },
-  { kind: "monthly", title: "Monthly attendance", description: "Per-employee summary for a calendar month." },
-  { kind: "exceptions", title: "Attendance exceptions", description: "Absences, late arrivals and short hours (late and short need times or hours in the timesheet)." },
-  { kind: "department", title: "Department attendance", description: "Department-level comparison for the organisation.", adminOnly: true },
+const REPORTS: { kind: ReportKind; title: string; description: string; icon: LucideIcon; adminOnly?: boolean }[] = [
+  { kind: "team", title: "Team attendance", description: "Compare attendance, office hours and shift variance across your team.", icon: Users },
+  { kind: "employee", title: "Employee attendance", description: "Export one person’s daily status, arrival and departure, hours, and exceptions.", icon: FileSpreadsheet },
+  { kind: "monthly", title: "Monthly attendance", description: "Export the per-employee summary for a calendar month.", icon: CalendarDays },
+  { kind: "exceptions", title: "Attendance exceptions", description: "Review recorded absences, late arrivals, and short office hours.", icon: Flag },
+  { kind: "department", title: "Department attendance", description: "Compare attendance across departments.", icon: Building2, adminOnly: true },
 ];
 
 export function ReportsPage() {
@@ -38,9 +38,9 @@ export function ReportsPage() {
   return (
     <div className="space-y-5">
       <PageHeader title="Reports" description="CSV exports use the same access rules as the dashboards: you only export people in your scope." />
-      <Card className="flex flex-wrap items-end gap-4 p-4">
-        <DateRangeFilter start={range.start} end={range.end} onChange={setRange} />
-        {isAdmin && (
+      <DateRangeFilter start={range.start} end={range.end} onChange={setRange} />
+      {isAdmin && (
+        <Card className="no-print flex flex-wrap items-end gap-4 p-4">
           <Field label="Department" htmlFor="r-dept">
             <Select id="r-dept" className="w-48" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
               <option value="">All departments</option>
@@ -49,16 +49,16 @@ export function ReportsPage() {
               ))}
             </Select>
           </Field>
-        )}
-      </Card>
+        </Card>
+      )}
       <div className="grid gap-4 md:grid-cols-2">
         {REPORTS.filter((r) => !r.adminOnly || isAdmin).map((r) => (
-          <Card key={r.kind} className="flex flex-col gap-3 p-5">
+          <Card key={r.kind} className="report-section flex flex-col gap-4 p-4 sm:p-5">
             <div className="flex items-start gap-3">
-              <FileSpreadsheet className="mt-0.5 size-5 text-ink-3" aria-hidden />
+              <span className="shrink-0 rounded-control bg-brand-soft p-2.5 text-brand-text"><r.icon className="size-5" aria-hidden /></span>
               <div>
-                <h2 className="text-sm font-semibold text-ink">{r.title}</h2>
-                <p className="mt-0.5 text-xs text-ink-2">{r.description}</p>
+                <h2 className="text-base font-semibold tracking-tight text-ink">{r.title}</h2>
+                <p className="mt-1 text-sm leading-relaxed text-ink-2">{r.description}</p>
               </div>
             </div>
             {r.kind === "employee" && (
@@ -71,7 +71,7 @@ export function ReportsPage() {
                 <Input id="r-month" type="month" value={month} max={today.slice(0, 7)} onChange={(e) => e.target.value && setMonth(e.target.value)} />
               </Field>
             )}
-            <div className="mt-auto">
+            <div className="no-print mt-auto flex flex-wrap items-center justify-end gap-2 border-t border-line pt-3">
               {r.kind === "team" && <ExportButton path="/reports/team-attendance.csv" params={{ ...range, ...scope }} />}
               {r.kind === "employee" && (employeeId ? <ExportButton path="/reports/employee-attendance.csv" params={{ ...range, employee_id: employeeId }} /> : <p className="text-xs text-ink-3">Choose an employee to export.</p>)}
               {r.kind === "monthly" && <ExportButton path="/reports/monthly-attendance.csv" params={{ year, month: mon, ...scope }} />}

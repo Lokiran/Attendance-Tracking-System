@@ -262,17 +262,18 @@ export function AttendanceImportPage() {
   return (
     <div className="space-y-5">
       <PageHeader title="Import timesheets" description="Attendance comes from these imports: upload each month's timesheet (Excel, CSV or PDF). You see a preview first; nothing changes until you import." />
-      <Card className="p-5">
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="min-w-64 flex-1">
+      <Card>
+        <CardHeader title="Upload a timesheet" subtitle="Excel, CSV, or a text-based PDF · up to 5 MB" />
+        <div className="flex flex-wrap items-end gap-3 p-4 sm:p-5">
+          <div className="min-w-0 flex-1 basis-64">
             <label htmlFor="wfo-file" className="mb-1.5 block text-sm font-medium text-ink">File</label>
             <input ref={fileRef} id="wfo-file" type="file" accept=".csv,.tsv,.txt,.xlsx,.xlsm,.xls,.pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-              className="block w-full rounded-lg border border-line bg-surface text-sm text-ink file:mr-3 file:border-0 file:bg-surface-2 file:px-3 file:py-2 file:text-sm file:font-medium file:text-ink" />
+              className="block w-full min-w-0 rounded-control border border-line-strong bg-surface text-sm text-ink file:mr-3 file:border-0 file:bg-brand-soft file:px-3 file:py-2 file:text-sm file:font-semibold file:text-brand-text" />
           </div>
           <Button icon={<FileUp className="size-4" />} disabled={!file} loading={upload.isPending && !!file} onClick={() => file && upload.mutate({ f: file })}>Upload and preview</Button>
         </div>
-        <details className="mt-4 text-xs text-ink-2">
-          <summary className="cursor-pointer font-medium text-ink">Accepted files and columns</summary>
+        <details className="border-t border-line px-4 py-3 text-xs text-ink-2 sm:px-5">
+          <summary className="cursor-pointer rounded-control font-semibold text-brand-text">Accepted files and columns</summary>
           <ul className="mt-2 list-disc space-y-1 pl-5">
             <li><b>Files:</b> Excel (.xlsx, .xls), CSV / TSV / TXT, or a <b>PDF</b> of the sheet (a PDF exported or printed from Excel; a scanned image cannot be read). Up to 5 MB.</li>
             <li>A committed timesheet <b>covers</b> its months, up to the day before the import, for the people in it: their scheduled days in that period that are not in the file are absent. Months not imported yet show “No timesheet”, not absent, and a partial file never affects anyone else.</li>
@@ -293,7 +294,7 @@ export function AttendanceImportPage() {
       )}
       <Card>
         <CardHeader title="Recent uploads" />
-        <DataTable caption="Recent uploads" columns={columns} rows={history.data} rowKey={(u) => u.id} loading={history.isLoading} error={history.error}
+        <DataTable caption="Recent uploads" density="compact" columns={columns} rows={history.data} rowKey={(u) => u.id} loading={history.isLoading} error={history.error}
           onRetry={() => history.refetch()} empty={<EmptyState title="No uploads yet" />} />
       </Card>
     </div>

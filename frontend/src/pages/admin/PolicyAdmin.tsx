@@ -48,8 +48,8 @@ export function PolicyAdmin() {
   return (
     <div className="space-y-5">
       <PageHeader title="Attendance policy" description={"Rules applied to every dashboard, summary and report. Last changed " + formatDateTime(q.data.updated_at) + "."} />
-      <form noValidate onSubmit={form.handleSubmit((v) => m.mutate(v))} className="grid gap-5 lg:grid-cols-2">
-        <Card className="lg:col-span-2">
+      <form noValidate onSubmit={form.handleSubmit((v) => m.mutate(v))} className="grid gap-4 xl:grid-cols-12">
+        <Card className="xl:col-span-7">
           <CardHeader title="Day qualification" subtitle="Applied to the imported timesheets" />
           <div className="grid gap-4 p-5 sm:grid-cols-2">
             <Field label="Minimum office minutes for a day to count as present" htmlFor="p-min" error={errors.min_present_minutes?.message}
@@ -62,7 +62,7 @@ export function PolicyAdmin() {
             </Field>
           </div>
         </Card>
-        <Card className="lg:col-span-2">
+        <Card className="xl:col-span-5">
           <CardHeader title="Notes" />
           <div className="p-5">
             <Field label="Policy notes (visible to administrators)" htmlFor="p-notes">

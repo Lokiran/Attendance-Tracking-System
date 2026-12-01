@@ -7,6 +7,7 @@ import { useAuth } from "@/auth/AuthContext";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Field, Input } from "@/components/ui/Fields";
+import { Avatar } from "@/components/ui/Misc";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { useToast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
@@ -55,12 +56,12 @@ export function ProfilePage() {
       <PageHeader title="Profile" description="Your account details are managed by an administrator." />
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>
-          <CardHeader title="Account" />
+          <CardHeader title="Account" actions={<Avatar name={user.full_name} />} />
           <dl className="divide-y divide-line">
             {rows.map(([k, v]) => (
-              <div key={k} className="flex justify-between gap-4 px-5 py-2.5 text-sm">
-                <dt className="text-ink-3">{k}</dt>
-                <dd className="text-right text-ink">{v}</dd>
+              <div key={k} className="grid grid-cols-[auto_minmax(0,1fr)] gap-4 px-4 py-3 text-sm sm:px-5">
+                <dt className="font-medium text-ink-3">{k}</dt>
+                <dd className="wrap-anywhere text-right text-ink">{v}</dd>
               </div>
             ))}
           </dl>

@@ -71,17 +71,17 @@ function OfficesCard() {
   const [editing, setEditing] = useState<OfficeSite | null>(null);
   const [open, setOpen] = useState(false);
   const columns: Column<OfficeSite>[] = [
-    { key: "name", header: "Office", cell: (s) => <span className="font-medium text-ink">{s.name}</span> },
-    { key: "code", header: "Code", cell: (s) => <span className="tabular">{s.code}</span> },
-    { key: "net", header: "Wi-Fi network", cell: (s) => s.network_name ?? <span className="text-ink-3">Not set yet</span> },
-    { key: "state", header: "Status", cell: (s) => (s.is_active ? "Active" : <span className="text-ink-3">Inactive</span>) },
+    { key: "name", header: "Office", sortValue: (s) => s.name, cell: (s) => <span className="font-medium text-ink">{s.name}</span> },
+    { key: "code", header: "Code", sortValue: (s) => s.code, cell: (s) => <span className="tabular">{s.code}</span> },
+    { key: "net", header: "Wi-Fi network", sortValue: (s) => s.network_name, cell: (s) => s.network_name ?? <span className="text-ink-3">Not set yet</span> },
+    { key: "state", header: "Status", sortValue: (s) => Number(s.is_active), cell: (s) => (s.is_active ? "Active" : <span className="text-ink-3">Inactive</span>) },
     { key: "a", header: "", cell: (s) => <div className="flex justify-end"><Button size="sm" variant="ghost" icon={<Pencil className="size-3.5" />} aria-label={`Edit ${s.name}`} onClick={() => { setEditing(s); setOpen(true); }} /></div> },
   ];
   return (
     <Card>
       <CardHeader title="Offices" subtitle="Two offices, two Wi-Fi networks: each Wi-Fi log line is tied to its office"
         actions={<Button size="sm" icon={<Plus className="size-4" />} onClick={() => { setEditing(null); setOpen(true); }}>Add office</Button>} />
-      <DataTable caption="Offices" columns={columns} rows={sites.data} rowKey={(s) => s.id} loading={sites.isFetching} error={sites.error} onRetry={() => sites.refetch()}
+      <DataTable caption="Offices" density="compact" columns={columns} rows={sites.data} rowKey={(s) => s.id} loading={sites.isFetching} error={sites.error} onRetry={() => sites.refetch()}
         empty={<EmptyState title="No offices yet" description="Add both offices; their Wi-Fi network names can be filled in once the equipment is installed." />} />
       <OfficeForm site={editing} open={open} onClose={() => setOpen(false)} />
     </Card>
@@ -164,8 +164,8 @@ function ImportDialog({ open, onClose }: { open: boolean; onClose: () => void })
   });
   const columns: Column<DeviceImportItem>[] = [
     { key: "row", header: "Row", align: "right", cell: (i) => <span className="tabular">{i.row}</span> },
-    { key: "serial", header: "Serial", cell: (i) => i.serial_number ?? "—" },
-    { key: "mac", header: "MAC", cell: (i) => <span className="tabular text-xs">{i.mac_address ?? "—"}</span> },
+    { key: "serial", header: "Serial", sortValue: (d) => d.serial_number, cell: (i) => i.serial_number ?? "—" },
+    { key: "mac", header: "MAC", sortValue: (d) => d.mac_address, cell: (i) => <span className="tabular text-xs">{i.mac_address ?? "—"}</span> },
     { key: "owner", header: "Belongs to", cell: (i) => i.owner ?? <span className="text-ink-3">{i.owner_written ? `"${i.owner_written}"` : "—"}</span> },
     { key: "act", header: "Result", cell: (i) => (
       <span className="text-xs">
@@ -229,20 +229,20 @@ function DevicesCard() {
   };
   const list = useQuery({ queryKey: ["devices", "list", params], queryFn: () => api.get<Page<Device>>("/admin/devices", params), placeholderData: (p) => p });
   const columns: Column<Device>[] = [
-    { key: "serial", header: "Serial number", cell: (d) => <span className="font-medium text-ink">{d.serial_number ?? "—"}{d.asset_tag && <span className="block text-xs font-normal text-ink-3">{d.asset_tag}</span>}</span> },
-    { key: "owner", header: "Belongs to", cell: (d) => (d.user ? <span>{d.user.full_name}<span className="block text-xs text-ink-3">{d.user.employee_code}</span></span> : <span className="text-ink-3">Unassigned</span>) },
-    { key: "mac", header: "Wi-Fi MAC", cell: (d) => (d.mac_address
+    { key: "serial", header: "Serial number", sortValue: (d) => d.serial_number, cell: (d) => <span className="font-medium text-ink">{d.serial_number ?? "—"}{d.asset_tag && <span className="block text-xs font-normal text-ink-3">{d.asset_tag}</span>}</span> },
+    { key: "owner", header: "Belongs to", sortValue: (d) => d.user?.full_name, cell: (d) => (d.user ? <span>{d.user.full_name}<span className="block text-xs text-ink-3">{d.user.employee_code}</span></span> : <span className="text-ink-3">Unassigned</span>) },
+    { key: "mac", header: "Wi-Fi MAC", sortValue: (d) => d.mac_address, cell: (d) => (d.mac_address
       ? <span className="tabular inline-flex items-center gap-1.5 text-xs">{d.random_mac
         ? <AlertTriangle className="size-3.5" style={{ color: "var(--warning)" }} aria-label="Private (random) address" />
         : <Wifi className="size-3.5" style={{ color: "var(--good)" }} aria-hidden />}{d.mac_address}</span>
       : <span className="inline-flex items-center gap-1.5 text-xs text-ink-3"><WifiOff className="size-3.5" aria-hidden />Not yet</span>) },
-    { key: "host", header: "Computer name", cell: (d) => d.hostname ?? "—" },
-    { key: "model", header: "Model", cell: (d) => d.model ?? "—" },
+    { key: "host", header: "Computer name", sortValue: (d) => d.hostname, cell: (d) => d.hostname ?? "—" },
+    { key: "model", header: "Model", sortValue: (d) => d.model, cell: (d) => d.model ?? "—" },
     { key: "a", header: "", cell: (d) => <div className="flex justify-end"><Button size="sm" variant="ghost" icon={<Pencil className="size-3.5" />} aria-label={`Edit ${d.serial_number ?? d.mac_address}`} onClick={() => { setEditing(d); setFormOpen(true); }} /></div> },
   ];
   return (
     <Card>
-      <CardHeader title="Devices" subtitle="Company laptops and who has each one"
+      <CardHeader title="Devices" subtitle="Company laptops and their owners. Select a column to sort this page."
         actions={<>
           <Button size="sm" variant="secondary" icon={<FileUp className="size-4" />} onClick={() => setImportOpen(true)}>Import list</Button>
           <Button size="sm" icon={<Plus className="size-4" />} onClick={() => { setEditing(null); setFormOpen(true); }}>Add device</Button>
@@ -258,7 +258,7 @@ function DevicesCard() {
         </Field>
         <div className="pb-2"><Checkbox label="Returned / replaced" checked={retired} onChange={(e) => { setRetired(e.target.checked); setPage(1); }} /></div>
       </div>
-      <DataTable caption="Devices" columns={columns} rows={list.data?.items} rowKey={(d) => d.id} loading={list.isFetching} error={list.error} onRetry={() => list.refetch()}
+      <DataTable caption="Devices" density="compact" columns={columns} rows={list.data?.items} rowKey={(d) => d.id} loading={list.isFetching} error={list.error} onRetry={() => list.refetch()}
         empty={<EmptyState title="No devices" description="Import the asset list (serial number and employee) to start; MAC addresses can follow later." />} />
       {list.data && list.data.total > PAGE_SIZE && <div className="border-t border-line px-4 py-2"><Pagination page={page} pageSize={PAGE_SIZE} total={list.data.total} onPage={setPage} /></div>}
       <DeviceForm device={editing} open={formOpen} onClose={() => setFormOpen(false)} />
@@ -273,7 +273,7 @@ export function DevicesAdmin() {
   return (
     <div className="space-y-5">
       <PageHeader title="Offices & devices"
-        description="The office Wi-Fi has one shared password, so it sees laptops, not people. This register says whose laptop each one is, by serial number and Wi-Fi MAC address." />
+        description="Manage office Wi-Fi networks, company laptops, device owners, and MAC addresses." />
       <CardGrid cols={4}>
         <SummaryCard label="Devices" icon={<Laptop className="size-4" />} loading={!s} value={s?.devices} hint={s && `${s.with_mac} with a Wi-Fi MAC address`} />
         <SummaryCard label="No MAC address yet" icon={<WifiOff className="size-4" />} loading={!s} value={s?.without_mac} hint="cannot be matched to Wi-Fi logs yet" />

@@ -14,6 +14,7 @@ import { Checkbox, Field, Input, SearchInput, Select } from "@/components/ui/Fie
 import { ConfirmDialog, Modal } from "@/components/ui/Modal";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { EmptyState } from "@/components/ui/States";
+import { Avatar } from "@/components/ui/Misc";
 import { useToast } from "@/components/ui/Toast";
 import { useUrlState } from "@/hooks/useUrlState";
 import { api } from "@/lib/api";
@@ -205,13 +206,23 @@ export function EmployeesAdmin() {
   });
 
   const columns: Column<AdminUser>[] = [
-    { key: "name", header: "Name", cell: (u) => <Link to={"/people/" + u.id} className="font-medium hover:underline">{u.full_name}<span className="block text-xs font-normal text-ink-3">{u.email}</span></Link> },
-    { key: "code", header: "Employee ID", cell: (u) => <span className="tabular">{u.employee_code}</span> },
-    { key: "role", header: "Role", cell: (u) => ROLE_LABEL[u.role] },
-    { key: "dept", header: "Department", cell: (u) => u.department?.name ?? "—" },
-    { key: "mgr", header: "Manager", cell: (u) => u.manager?.full_name ?? "—" },
-    { key: "joined", header: "Joined", cell: (u) => formatDate(u.date_joined) },
-    { key: "state", header: "Status", cell: (u) => <span className="text-xs">{u.is_active ? "Active" : "Inactive"}{!u.attendance_tracked && <span className="block text-ink-3">not tracked</span>}</span> },
+    { key: "name", header: "Name", sortValue: (u) => u.full_name, cell: (u) => (
+      <Link to={"/people/" + u.id} className="flex items-center gap-2 rounded-control font-semibold hover:underline">
+        <Avatar name={u.full_name} size="sm" />
+        <span>{u.full_name}<span className="block text-xs font-normal text-ink-3">{u.email}</span></span>
+      </Link>
+    ) },
+    { key: "code", header: "Employee ID", sortValue: (u) => u.employee_code, cell: (u) => <span className="tabular">{u.employee_code}</span> },
+    { key: "role", header: "Role", sortValue: (u) => ROLE_LABEL[u.role], cell: (u) => ROLE_LABEL[u.role] },
+    { key: "dept", header: "Department", sortValue: (u) => u.department?.name, cell: (u) => u.department?.name ?? "—" },
+    { key: "mgr", header: "Manager", sortValue: (u) => u.manager?.full_name, cell: (u) => u.manager?.full_name ?? "—" },
+    { key: "joined", header: "Joined", sortValue: (u) => u.date_joined, cell: (u) => formatDate(u.date_joined) },
+    { key: "state", header: "Status", sortValue: (u) => Number(u.is_active), cell: (u) => (
+      <div className="space-y-1 whitespace-nowrap text-xs">
+        <span className={u.is_active ? "font-semibold text-good-text" : "font-semibold text-ink-3"}>{u.is_active ? "Active" : "Inactive"}</span>
+        {!u.attendance_tracked && <span className="block text-ink-3">Not tracked</span>}
+      </div>
+    ) },
     {
       key: "actions",
       header: "",
@@ -235,6 +246,7 @@ export function EmployeesAdmin() {
       <Card>
         <CardHeader
           title={users.data ? users.data.total + " people" : "People"}
+          subtitle="Sort the current page by selecting a column."
           actions={
             <>
               <SearchInput value={get("q")} onChange={(v) => set({ q: v })} placeholder="Name, email or ID" label="Search employees" />
@@ -257,7 +269,7 @@ export function EmployeesAdmin() {
             </>
           }
         />
-        <DataTable caption="Employees" columns={columns} rows={users.data?.items} rowKey={(u) => u.id} loading={users.isFetching} error={users.error} onRetry={() => users.refetch()} empty={<EmptyState title="No people match these filters" />} />
+        <DataTable caption="Employees" density="compact" columns={columns} rows={users.data?.items} rowKey={(u) => u.id} loading={users.isFetching} error={users.error} onRetry={() => users.refetch()} empty={<EmptyState title="No people match these filters" description="Try another name, role, department, or account status." />} />
         {users.data && <Pagination page={page} pageSize={15} total={users.data.total} onPage={(p) => set({ page: p }, false)} />}
       </Card>
       <UserFormModal open={creating || !!editing} user={editing} onClose={() => { setCreating(false); setEditing(null); }} />

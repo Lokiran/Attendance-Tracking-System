@@ -18,8 +18,8 @@ function Changes({ before, after }: { before: Record<string, unknown> | null; af
   if (!keys.length) return <span className="text-xs text-ink-3">—</span>;
   return (
     <details className="text-xs">
-      <summary className="cursor-pointer text-ink-2">{keys.length} field(s)</summary>
-      <table className="mt-1">
+      <summary className="cursor-pointer rounded-control text-brand-text">{keys.length} field(s)</summary>
+      <table className="mt-2 w-full table-fixed break-all">
         <tbody>
           {keys.map((k) => (
             <tr key={k} className="align-top">
@@ -40,12 +40,12 @@ export function AuditLogPage() {
   const params = { search: get("q"), entity_type: get("entity"), start: get("from"), end: get("to"), page, page_size: 25 };
   const q = useQuery({ queryKey: [...qk.admin, "audit", params], queryFn: () => api.get<Page<AuditEntry>>("/admin/audit-logs", params), placeholderData: keepPreviousData });
   const columns: Column<AuditEntry>[] = [
-    { key: "when", header: "When", cell: (e) => <span className="tabular whitespace-nowrap text-xs">{formatDateTime(e.created_at)}</span> },
-    { key: "actor", header: "Actor", cell: (e) => e.actor_name ?? <span className="text-ink-3">System</span> },
-    { key: "action", header: "Action", cell: (e) => <span className="font-medium">{titleCase(e.action)}</span> },
-    { key: "entity", header: "Entity", cell: (e) => <span className="text-xs">{titleCase(e.entity_type)} {e.entity_id && "#" + e.entity_id}</span> },
+    { key: "when", header: "When", sortValue: (e) => e.created_at, cell: (e) => <span className="tabular whitespace-nowrap text-xs">{formatDateTime(e.created_at)}</span> },
+    { key: "actor", header: "Actor", sortValue: (e) => e.actor_name, cell: (e) => e.actor_name ?? <span className="text-ink-3">System</span> },
+    { key: "action", header: "Action", sortValue: (e) => e.action, cell: (e) => <span className="font-medium">{titleCase(e.action)}</span> },
+    { key: "entity", header: "Entity", sortValue: (e) => e.entity_type, cell: (e) => <span className="text-xs">{titleCase(e.entity_type)} {e.entity_id && "#" + e.entity_id}</span> },
     { key: "changes", header: "Changes", cell: (e) => <Changes before={e.before_values} after={e.after_values} /> },
-    { key: "req", header: "Request", cell: (e) => <span className="font-mono text-[11px] text-ink-3" title={e.ip_address ?? undefined}>{e.request_id?.slice(0, 8) ?? "—"}</span> },
+    { key: "req", header: "Request", cell: (e) => <span className="font-mono text-caption text-ink-3" title={e.ip_address ?? undefined}>{e.request_id?.slice(0, 8) ?? "—"}</span> },
   ];
   return (
     <div className="space-y-5">
@@ -53,6 +53,7 @@ export function AuditLogPage() {
       <Card>
         <CardHeader
           title={q.data ? q.data.total + " entries" : "Entries"}
+          subtitle="Sort the current page by selecting a column."
           actions={
             <>
               <SearchInput value={get("q")} onChange={(v) => set({ q: v })} placeholder="Action, actor or entity ID" label="Search audit log" />
@@ -68,7 +69,7 @@ export function AuditLogPage() {
             </>
           }
         />
-        <DataTable caption="Audit log" columns={columns} rows={q.data?.items} rowKey={(e) => e.id} loading={q.isFetching} error={q.error} onRetry={() => q.refetch()} empty={<EmptyState title="No audit entries match" />} />
+        <DataTable caption="Audit log" density="compact" columns={columns} rows={q.data?.items} rowKey={(e) => e.id} loading={q.isFetching} error={q.error} onRetry={() => q.refetch()} empty={<EmptyState title="No audit entries match" description="Try another action, entity type, or date range." />} />
         {q.data && <Pagination page={page} pageSize={25} total={q.data.total} onPage={(p) => set({ page: p }, false)} />}
       </Card>
     </div>

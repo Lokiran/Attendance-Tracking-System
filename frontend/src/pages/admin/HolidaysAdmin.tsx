@@ -94,7 +94,7 @@ export function HolidaysAdmin() {
             </div>
           }
         />
-        <DataTable caption="Holidays" columns={columns} rows={holidays.data} rowKey={(h) => h.id} loading={holidays.isFetching} error={holidays.error} onRetry={() => holidays.refetch()} empty={<EmptyState title={"No holidays in " + year} />} />
+        <DataTable caption="Holidays" density="compact" columns={columns} rows={holidays.data} rowKey={(h) => h.id} loading={holidays.isFetching} error={holidays.error} onRetry={() => holidays.refetch()} empty={<EmptyState title={"No holidays in " + year} description="Choose another year or add a holiday." />} />
       </Card>
       <ConfirmDialog open={!!deleting} title={"Remove " + (deleting?.name ?? "") + "?"} message="Attendance for this date will be recalculated as a normal working day." confirmLabel="Remove" danger loading={del.isPending} onCancel={() => setDeleting(null)} onConfirm={() => deleting && del.mutate(deleting)} />
     </div>

@@ -124,9 +124,9 @@ function TreeNode({ node, depth, tree }: { node: HierarchyNode; depth: number; t
           <span className="block truncate text-xs text-ink-3">{node.job_title ?? ROLE_LABEL[node.role]}</span>
         </button>
         <span className="ml-auto flex shrink-0 items-center gap-1.5">
-          {!node.is_active && <span className="rounded-md bg-surface-3 px-1.5 py-0.5 text-[11px] text-ink-3">Inactive</span>}
+          {!node.is_active && <span className="rounded-md bg-surface-3 px-1.5 py-0.5 text-caption text-ink-3">Inactive</span>}
           {manager && (
-            <span className="inline-flex items-center gap-1 rounded-md border border-line px-2 py-0.5 text-[11px] font-medium text-brand-text">
+            <span className="inline-flex items-center gap-1 rounded-md border border-line px-2 py-0.5 text-caption font-medium text-brand-text">
               <Users className="size-3" aria-hidden /> {node.direct_reports} {node.direct_reports === 1 ? "report" : "reports"}
             </span>
           )}
@@ -412,7 +412,7 @@ export function OrganisationPage() {
 
       {report && <SyncReport result={report} onClose={() => setReport(null)} />}
 
-      <div className="grid gap-5 lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_20rem]">
+      <div className="grid min-w-0 gap-4 lg:grid-cols-[var(--department-rail)_minmax(0,1fr)] xl:grid-cols-[var(--department-rail)_minmax(0,1fr)_var(--person-inspector)]">
         <aside className="space-y-3" aria-label="Departments">
           <div className="lg:hidden">
             <label htmlFor="org-dept" className="mb-1 block text-xs font-medium text-ink-2">Department</label>

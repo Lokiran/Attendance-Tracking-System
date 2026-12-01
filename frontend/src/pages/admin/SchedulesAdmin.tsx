@@ -202,7 +202,7 @@ export function SchedulesAdmin() {
     <div className="space-y-5">
       <PageHeader title="Work schedules" description="Working hours, required minutes and working days used for attendance calculations." actions={<Button icon={<Plus className="size-4" />} onClick={() => setCreating(true)}>New schedule</Button>} />
       <Card>
-        <DataTable caption="Work schedules" columns={columns} rows={q.data} rowKey={(s) => s.id} loading={q.isFetching} error={q.error} onRetry={() => q.refetch()} empty={<EmptyState title="No schedules" description="Without a schedule, days are treated as not scheduled and no attendance is expected." />} />
+        <DataTable caption="Work schedules" density="compact" columns={columns} rows={q.data} rowKey={(s) => s.id} loading={q.isFetching} error={q.error} onRetry={() => q.refetch()} empty={<EmptyState title="No schedules" description="Without a schedule, days are treated as not scheduled and no attendance is expected." />} />
       </Card>
       <ScheduleModal open={creating || !!editing} schedule={editing} onClose={() => { setCreating(false); setEditing(null); }} />
       <ConfirmDialog open={!!deleting} title={"Delete " + (deleting?.name ?? "") + "?"} message="Attendance for affected days will be recalculated without this schedule." confirmLabel="Delete" danger loading={del.isPending} onCancel={() => setDeleting(null)} onConfirm={() => deleting && del.mutate(deleting)} />
