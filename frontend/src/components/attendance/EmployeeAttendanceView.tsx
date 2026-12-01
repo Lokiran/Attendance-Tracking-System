@@ -1,7 +1,9 @@
 import { FileSpreadsheet, FileText, Table2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { ReportingPeriod } from "@/components/layout/ReportingPeriod";
 import { DateRangeFilter } from "@/components/ui/DateRangeFilter";
+import { Disclosure } from "@/components/ui/Disclosure";
 import { EmptyState, ErrorState } from "@/components/ui/States";
 import { ExportMenu } from "@/components/ui/Misc";
 import { useRangeParams } from "@/hooks/useUrlState";
@@ -76,7 +78,10 @@ export function EmployeeAttendanceView({ employeeId, header }: { employeeId: num
   const open = (target: OverviewTarget) => {
     if (target === "hours") setDailyView("hours");
     setFocus(target);
-    document.getElementById(TARGET_ID[target])?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const section = document.getElementById(TARGET_ID[target]);
+    const details = section?.closest("details");
+    if (details) details.open = true;
+    section?.scrollIntoView?.({ behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
     window.clearTimeout(focusTimer.current);
     focusTimer.current = window.setTimeout(() => setFocus(null), 1800);
   };
@@ -100,19 +105,19 @@ export function EmployeeAttendanceView({ employeeId, header }: { employeeId: num
   );
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-4 sm:space-y-5">
       {header}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <DateRangeFilter start={selectedStart} end={selectedEnd} onChange={(range) => { setRange(range); setMonth(range.end); }} />
-        {!awaitingTimesheet && <ExportMenu
+      <DateRangeFilter start={selectedStart} end={selectedEnd} onChange={(range) => { setRange(range); setMonth(range.end); }} />
+      {!awaitingTimesheet && (
+        <ReportingPeriod><div className="no-print ml-auto"><ExportMenu
           params={{ employee_id: employeeId, start, end }}
           options={[
             { label: "PDF report", hint: "Summary, monthly chart and every day", path: "/reports/employee-attendance.pdf", icon: <FileText className="size-4" /> },
             { label: "Excel workbook", hint: "Summary, by month and daily sheets", path: "/reports/employee-attendance.xlsx", icon: <FileSpreadsheet className="size-4" /> },
             { label: "CSV", hint: "Daily rows only", path: "/reports/employee-attendance.csv", icon: <Table2 className="size-4" /> },
           ]}
-        />}
-      </div>
+        /></div></ReportingPeriod>
+      )}
 
       {awaitingTimesheet ? (
         <>
@@ -127,51 +132,57 @@ export function EmployeeAttendanceView({ employeeId, header }: { employeeId: num
             <AttendanceOverview s={s} onOpen={open} active={focus} onFilter={applyFilter} filter={filter} />
           )}
 
-          <div className="grid gap-5 xl:grid-cols-2">
-            {calendar}
-            {hasHours || !s?.wfo ? (
-              <DailyCard
-                days={items}
-                loading={days.isLoading}
-                error={days.error}
-                onRetry={() => days.refetch()}
-                view={dailyView}
-                onView={setDailyView}
-                onSelectDay={openDay}
-                shift={shift}
-                graceMinutes={sampleDetail.data?.late_grace_minutes ?? 0}
-                averageMinutes={average}
-                start={start}
-                end={end}
-                highlight={focus === "hours"}
+          <div className="grid min-w-0 gap-4 xl:grid-cols-12">
+            <div className="flex min-w-0 flex-col xl:col-span-6">{calendar}</div>
+            <div className="flex min-w-0 flex-col xl:col-span-6">
+              {hasHours || !s?.wfo ? (
+                <DailyCard
+                  days={items}
+                  loading={days.isLoading}
+                  error={days.error}
+                  onRetry={() => days.refetch()}
+                  view={dailyView}
+                  onView={setDailyView}
+                  onSelectDay={openDay}
+                  shift={shift}
+                  graceMinutes={sampleDetail.data?.late_grace_minutes ?? 0}
+                  averageMinutes={average}
+                  start={start}
+                  end={end}
+                  highlight={focus === "hours"}
+                />
+              ) : (
+                weeks
+              )}
+            </div>
+          </div>
+
+          <Disclosure title="Attendance trends">
+            <div className={hasHours || !s?.wfo ? "grid min-w-0 gap-4 xl:grid-cols-2" : "grid min-w-0 gap-4"}>
+              {(hasHours || !s?.wfo) && weeks}
+              <MonthByMonth
+                months={months}
+                loading={history.isLoading}
+                error={history.error}
+                onRetry={() => history.refetch()}
+                onSelect={(m) => { setRange({ start: m.start, end: m.end }); setMonth(m.end); }}
+                current={{ start, end }}
               />
-            ) : (
-              weeks
-            )}
-          </div>
+            </div>
+          </Disclosure>
 
-          <div className={hasHours || !s?.wfo ? "grid gap-5 xl:grid-cols-2" : "grid gap-5"}>
-            {(hasHours || !s?.wfo) && weeks}
-            <MonthByMonth
-              months={months}
-              loading={history.isLoading}
-              error={history.error}
-              onRetry={() => history.refetch()}
-              onSelect={(m) => { setRange({ start: m.start, end: m.end }); setMonth(m.end); }}
-              current={{ start, end }}
+          <Disclosure title="Attendance records">
+            <AttendanceHistoryTable
+              id="dash-history"
+              className={focus === "days" ? "ring-2 ring-brand" : undefined}
+              employeeId={employeeId}
+              start={start}
+              end={end}
+              onSelectDay={openDay}
+              filter={filter}
+              onFilter={setFilter}
             />
-          </div>
-
-          <AttendanceHistoryTable
-            id="dash-history"
-            className={focus === "days" ? "ring-2 ring-brand" : undefined}
-            employeeId={employeeId}
-            start={start}
-            end={end}
-            onSelectDay={openDay}
-            filter={filter}
-            onFilter={setFilter}
-          />
+          </Disclosure>
         </>
       )}
 

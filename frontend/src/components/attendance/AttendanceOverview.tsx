@@ -40,7 +40,7 @@ function Panel({ title, icon, badge, value, unit, bar, caption, footer, onOpen, 
 }) {
   const top = (
     <>
-      <div className="flex h-7 items-center justify-between gap-3">
+      <div className="flex min-h-6 items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-sm font-medium text-ink-2">
           <span className="text-ink-3" aria-hidden>{icon}</span>
           {title}
@@ -52,30 +52,30 @@ function Panel({ title, icon, badge, value, unit, bar, caption, footer, onOpen, 
           )}
         </span>
       </div>
-      <div className="mt-3 flex h-11 items-baseline gap-x-2 overflow-hidden">
+      <div className="mt-2 flex min-h-10 flex-wrap items-baseline gap-x-2">
         <span className="tabular whitespace-nowrap text-4xl font-semibold tracking-tight text-ink">{value}</span>
-        {unit && <span className="truncate text-sm text-ink-2">{unit}</span>}
+        {unit && <span className="text-sm text-ink-2">{unit}</span>}
       </div>
-      <div className="mt-3 h-2.5">{bar ?? <div className="h-2.5 rounded-full bg-surface-3" aria-hidden />}</div>
-      <p className="mt-3 line-clamp-2 min-h-10 text-sm leading-5 text-ink-2">{caption}</p>
+      <div className="mt-2 h-2.5">{bar ?? <div className="h-2.5 rounded-full bg-surface-3" aria-hidden />}</div>
+      <p className="mt-2 text-sm leading-5 text-ink-2">{caption}</p>
     </>
   );
   return (
-    <Card className={clsx("flex flex-col transition-shadow", active && "ring-2 ring-brand")}>
+    <Card className={clsx("flex flex-col transition-shadow lg:col-span-4", active && "ring-2 ring-brand")}>
       {onOpen ? (
         <button
           type="button"
           onClick={onOpen}
           aria-label={openLabel}
           aria-expanded={active}
-          className="group rounded-t-xl px-5 pb-4 pt-5 text-left transition-colors hover:bg-surface-2/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand"
+          className="group rounded-t-panel px-4 py-3 text-left transition-colors duration-(--motion-ui) hover:bg-surface-2/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand sm:px-5 sm:py-4"
         >
           {top}
         </button>
       ) : (
-        <div className="px-5 pb-4 pt-5">{top}</div>
+        <div className="px-4 py-3 sm:px-5 sm:py-4">{top}</div>
       )}
-      <div className={clsx("mt-auto grid gap-1 border-t border-line px-3 py-2.5", cols === 2 ? "grid-cols-2" : "grid-cols-4")}>{footer}</div>
+      <div className={clsx("mt-auto grid gap-1 border-t border-line px-3 py-2", cols === 2 ? "grid-cols-2" : "grid-cols-4")}>{footer}</div>
     </Card>
   );
 }
@@ -141,8 +141,8 @@ export function AttendanceOverview({ s, onOpen, active, onFilter, filter }: {
   const holidays = useOrganisationHolidays(needsCalendarCount ? s.start : "", needsCalendarCount ? s.end : "");
   if (!s) {
     return (
-      <div className="grid gap-4 lg:grid-cols-3">
-        {[0, 1, 2].map((i) => <Card key={i} className="p-5"><Skeleton className="h-48" /></Card>)}
+      <div className="grid gap-4 lg:grid-cols-12">
+        {[0, 1, 2].map((i) => <Card key={i} className="p-5 lg:col-span-4"><Skeleton className="h-40" /></Card>)}
       </div>
     );
   }
@@ -169,7 +169,7 @@ export function AttendanceOverview({ s, onOpen, active, onFilter, filter }: {
   const filterProps = (status: DayStatus) => onFilter ? { onClick: () => toggle(status), pressed: filter?.status === status } : {};
 
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
+    <div className="grid gap-3 lg:grid-cols-12 xl:gap-4">
       {w && band ? (
         <Panel
           title="Work from office"

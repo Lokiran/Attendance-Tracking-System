@@ -103,10 +103,10 @@ export function thisMonth(today = new Date()): string {
 
 export function MonthPicker({ value, onChange, id = "wfo-month" }: { value: string; onChange: (m: string) => void; id?: string }) {
   return (
-    <div className="flex items-center gap-2">
-      <label htmlFor={id} className="text-xs text-ink-3">Month</label>
+    <ReportingPeriod><div className="flex items-center gap-2">
+      <label htmlFor={id} className="text-xs font-medium text-ink-2">Month</label>
       <Input id={id} type="month" className="w-40" value={value} max={thisMonth()} onChange={(e) => e.target.value && onChange(e.target.value)} />
-    </div>
+    </div></ReportingPeriod>
   );
 }
 
@@ -181,7 +181,7 @@ export function WeeklyProgress({ weeks, policy }: { weeks: WfoWeek[]; policy?: W
               <div className="h-full rounded-full" style={{ width: pct + "%", background: weekColor(w) }} />
             </div>
             {policy && w.working_days < 5 && w.required < policy.min_days_per_week && (
-              <p className="mt-1 text-[11px] text-ink-3">{w.working_days} working day(s) this week, so {w.required} required (prorated)</p>
+              <p className="mt-1 text-caption text-ink-3">{w.working_days} working day(s) this week, so {w.required} required (prorated)</p>
             )}
           </li>
         );
@@ -198,7 +198,7 @@ export function WfoCalendar({ data, onSelectDay }: { data: EmployeeWfo; onSelect
   const lead = (first.getDay() + 6) % 7;
   return (
     <div className="p-4">
-      <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-medium text-ink-3">
+      <div className="grid grid-cols-7 gap-1.5 text-center text-caption font-medium text-ink-3">
         {WEEKDAYS.map((d) => <div key={d}>{d}</div>)}
       </div>
       <div className="mt-1.5 grid grid-cols-7 gap-1.5">
@@ -220,7 +220,7 @@ export function WfoCalendar({ data, onSelectDay }: { data: EmployeeWfo; onSelect
                   {d.overridden && <PenLine className="size-3 text-ink-2" aria-label="Overridden by an admin" />}
                 </span>
               </span>
-              <span className="mt-auto truncate text-left text-[11px] text-ink-2">
+              <span className="mt-auto truncate text-left text-caption text-ink-2">
                 {d.in_progress ? (meta ? meta.short + " · today" : "Today") : filled ? meta.short + (below ? " <min" : "") : d.future ? "" : d.scheduled ? "—" : ""}
               </span>
             </>
@@ -238,7 +238,7 @@ export function WfoCalendar({ data, onSelectDay }: { data: EmployeeWfo; onSelect
           );
         })}
       </div>
-      <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-ink-2" aria-label="Legend">
+      <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-caption text-ink-2" aria-label="Legend">
         {(["OFFICE", "WFH", "LEAVE", "HOLIDAY", "WEEKOFF"] as WorkMode[]).map((m) => (
           <li key={m} className="flex items-center gap-1.5"><span className="inline-block size-2.5 rounded-sm" style={{ background: MODE_META[m].color }} aria-hidden />{MODE_META[m].label}</li>
         ))}
@@ -274,7 +274,7 @@ export function WfoDonut({ summary }: { summary: WfoSummary }) {
       </ResponsiveContainer>
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
         <span className="tabular text-2xl font-semibold text-ink">{total ? share + "%" : "—"}</span>
-        <span className="text-[11px] text-ink-3">in office</span>
+        <span className="text-caption text-ink-3">in office</span>
       </div>
     </div>
   );
@@ -353,3 +353,4 @@ export function PolicyLine({ policy }: { policy: WfoPolicy }) {
     </p>
   );
 }
+import { ReportingPeriod } from "@/components/layout/ReportingPeriod";

@@ -66,7 +66,7 @@ function DayTimeline({ inMin, outMin, shift, lateAfter }: { inMin: number; outMi
   const label = `In ${clockTime(inMin)}${outMin !== null ? `, out ${clockTime(outMin)}` : ""}${shift ? `; shift ${clockTime(shift.start)} to ${clockTime(shift.end)}` : ""}`;
   return (
     <div className="rounded-lg border border-line p-4" role="img" aria-label={label}>
-      <div className="relative mb-1 h-5 text-[11px] font-medium text-ink-2">
+      <div className="relative mb-1 h-5 text-caption font-medium text-ink-2">
         <span className="absolute -translate-x-1/2 whitespace-nowrap" style={{ left: pos(inMin) }}>In {clockTime(inMin)}</span>
         {outMin !== null && <span className="absolute -translate-x-1/2 whitespace-nowrap" style={{ left: pos(outMin) }}>Out {clockTime(outMin)}</span>}
       </div>
@@ -81,10 +81,10 @@ function DayTimeline({ inMin, outMin, shift, lateAfter }: { inMin: number; outMi
         <div className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface" style={{ left: pos(inMin), background: "var(--series-1)" }} />
         {outMin !== null && <div className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface" style={{ left: pos(outMin), background: "var(--series-1)" }} />}
       </div>
-      <div className="relative mt-1 h-4 text-[10px] text-ink-3">
+      <div className="relative mt-1 h-4 text-micro text-ink-3">
         {ticks.map((t, i) => <span key={t} className={clsx("absolute whitespace-nowrap", i === 0 ? "" : i === ticks.length - 1 ? "-translate-x-full" : "-translate-x-1/2")} style={{ left: pos(t) }}>{clockTime(t).replace(":00", "").replace(/^0/, "")}</span>)}
       </div>
-      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-ink-3">
+      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-caption text-ink-3">
         <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2 w-4 rounded-full" style={{ background: "var(--series-1)" }} />In the office</span>
         {shift && <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2.5 w-4 rounded-sm border border-dashed border-line-strong bg-surface-3" />Shift {clockTime(shift.start)} – {clockTime(shift.end)}</span>}
         {lateAfter !== null && <span className="inline-flex items-center gap-1.5"><span className="inline-block h-3 w-0 border-l-2 border-dashed" style={{ borderColor: "var(--serious)" }} />Late after {clockTime(lateAfter)}</span>}
@@ -129,11 +129,11 @@ function WeekAround({ employeeId, date, onNavigate }: { employeeId: number; date
                 !rec && "cursor-default opacity-50",
               )}
             >
-              <span className="text-[10px] text-ink-3">{formatDate(d, { weekday: "short", day: undefined, month: undefined, year: undefined })}</span>
+              <span className="text-micro text-ink-3">{formatDate(d, { weekday: "short", day: undefined, month: undefined, year: undefined })}</span>
               <span className="tabular text-xs font-medium text-ink">{Number(d.slice(8))}</span>
               <span className="mt-0.5 flex w-full items-center gap-1">
                 {Icon && <Icon className="size-3 shrink-0" style={{ color: meta!.color }} aria-hidden />}
-                <span className="tabular truncate text-[10px] text-ink-2">{rec?.hours_known ? formatMinutes(rec.net_minutes) : rec && !off ? STATUS_LABEL[rec.status] : ""}</span>
+                <span className="tabular truncate text-micro text-ink-2">{rec?.hours_known ? formatMinutes(rec.net_minutes) : rec && !off ? STATUS_LABEL[rec.status] : ""}</span>
               </span>
             </button>
           );

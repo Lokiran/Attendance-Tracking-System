@@ -259,7 +259,7 @@ describe("employee dashboard", () => {
     expect(await screen.findByText("Month by month")).toBeInTheDocument();
     await waitFor(() => expect(calls.some((c) => c.path === "/attendance/employees/5/months")).toBe(true));
     const user = userEvent.setup();
-    const card = screen.getByText("Month by month").closest("section, div.rounded-xl") as HTMLElement;
+    const card = screen.getByRole("region", { name: "Month by month" });
     await user.click(within(card).getByRole("button", { name: /table/i }));
     const table = await within(card).findByRole("table");
     expect(within(table).queryByText("Jul 2026")).not.toBeInTheDocument(); // no timesheet yet: not shown

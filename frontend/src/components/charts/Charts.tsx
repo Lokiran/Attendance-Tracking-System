@@ -96,7 +96,7 @@ export function OfficeDaysByMonthChart({ months, onSelect }: { months: MonthSumm
         {required > 0 && (
           <ReferenceLine y={required} stroke="var(--text-2)" strokeDasharray="5 4" />
         )}
-        <Bar dataKey="value" name="Office days" radius={[4, 4, 0, 0]} maxBarSize={44} cursor={onSelect ? "pointer" : undefined}>
+        <Bar isAnimationActive={false} dataKey="value" name="Office days" radius={[4, 4, 0, 0]} maxBarSize={44} cursor={onSelect ? "pointer" : undefined}>
           {data.map((d) => <Cell key={d.label} fill={BAND_COLOR[d.wfo_band]} />)}
           <LabelList dataKey="value" position="top" fontSize={11} fill="var(--text)"
             formatter={(v: any) => (Number(v) > 0 ? v : "")} />
@@ -114,10 +114,10 @@ export function DailyHoursChart({ days, onSelectDay, averageMinutes }: { days: D
   const avg = averageMinutes ? averageMinutes / 60 : null;
   return (
     <ResponsiveContainer>
-      <BarChart data={data} margin={{ top: 8, right: 60, bottom: 0, left: -12 }}>
+      <BarChart data={data} margin={{ top: 12, right: 20, bottom: 8, left: 4 }}>
         {grid}
-        <XAxis dataKey="date" tickFormatter={shortDate} {...axis} minTickGap={16} />
-        <YAxis {...axis} unit="h" allowDecimals={false} />
+        <XAxis dataKey="date" tickFormatter={shortDate} {...axis} interval="preserveStartEnd" minTickGap={12} tickMargin={8} />
+        <YAxis {...axis} unit="h" width={38} allowDecimals={false} />
         <Tooltip
           cursor={cursor}
           content={
@@ -135,12 +135,12 @@ export function DailyHoursChart({ days, onSelectDay, averageMinutes }: { days: D
           }
         />
         {required > 0 && (
-          <ReferenceLine y={required} stroke="var(--text-3)" strokeDasharray="4 4" label={{ value: "Shift", position: "right", fill: "var(--text-3)", fontSize: 11 }} />
+          <ReferenceLine y={required} stroke="var(--text-3)" strokeDasharray="4 4" label={{ value: "Shift", position: "insideTopRight", fill: "var(--text-3)", fontSize: 11 }} />
         )}
         {avg !== null && Math.abs(avg - required) > 0.75 && ( /* closer than that, the two labels would collide */
-          <ReferenceLine y={avg} stroke="var(--series-1)" strokeDasharray="2 3" label={{ value: "Your avg", position: "right", fill: "var(--text-2)", fontSize: 11 }} />
+          <ReferenceLine y={avg} stroke="var(--series-1)" strokeDasharray="2 3" label={{ value: "Your avg", position: "insideTopRight", fill: "var(--text-2)", fontSize: 11 }} />
         )}
-        <Bar
+        <Bar isAnimationActive={false}
           dataKey="hours"
           name="Net hours"
           fill="var(--series-1)"
@@ -176,17 +176,17 @@ export function InOutChart({ days, shift, graceMinutes = 0, onSelectDay }: {
   const lateAfter = shift ? shift.start + graceMinutes : null;
   return (
     <ResponsiveContainer>
-      <BarChart data={data} margin={{ top: 8, right: 64, bottom: 0, left: 4 }}>
+      <BarChart data={data} margin={{ top: 12, right: 20, bottom: 8, left: 4 }}>
         {grid}
-        <XAxis dataKey="date" tickFormatter={shortDate} {...axis} minTickGap={16} />
+        <XAxis dataKey="date" tickFormatter={shortDate} {...axis} interval="preserveStartEnd" minTickGap={12} tickMargin={8} />
         <YAxis {...axis} reversed domain={[lo, hi]} ticks={ticks} tickFormatter={hourLabel} width={48} />
         {shift && (
           <ReferenceArea y1={shift.start} y2={shift.end} fill="var(--surface-3)" fillOpacity={0.7} ifOverflow="extendDomain"
-            label={{ value: "Shift", position: "right", fill: "var(--text-3)", fontSize: 11 }} />
+            label={{ value: "Shift", position: "insideTopRight", fill: "var(--text-3)", fontSize: 11 }} />
         )}
         {lateAfter !== null && (
           <ReferenceLine y={lateAfter} stroke="var(--serious)" strokeDasharray="4 4"
-            label={{ value: "Late after", position: "right", fill: "var(--text-3)", fontSize: 11 }} />
+            label={{ value: "Late after", position: "insideTopRight", fill: "var(--text-3)", fontSize: 11 }} />
         )}
         <Tooltip
           cursor={cursor}
@@ -205,7 +205,7 @@ export function InOutChart({ days, shift, graceMinutes = 0, onSelectDay }: {
             />
           }
         />
-        <Bar dataKey="range" name="In to out" fill="var(--series-1)" radius={4} maxBarSize={18}
+        <Bar isAnimationActive={false} dataKey="range" name="In to out" fill="var(--series-1)" radius={4} maxBarSize={18}
           cursor={onSelectDay ? "pointer" : undefined} onClick={(d: any) => onSelectDay?.(d?.payload?.date ?? d?.date)} />
       </BarChart>
     </ResponsiveContainer>
@@ -223,8 +223,8 @@ export function ActualVsRequiredChart({ items }: { items: TrendBucket[] }) {
         <XAxis dataKey="label" {...axis} minTickGap={8} />
         <YAxis {...axis} unit="h" />
         <Tooltip cursor={cursor} content={<Tip rows={(p) => p.map((x) => ({ label: x.name, value: x.value + " h", color: x.color }))} />} />
-        <Bar dataKey="actual" name="Actual (net)" fill="var(--series-1)" radius={[4, 4, 0, 0]} maxBarSize={20} />
-        <Bar dataKey="required" name="Required" fill="var(--series-2)" radius={[4, 4, 0, 0]} maxBarSize={20} />
+        <Bar isAnimationActive={false} dataKey="actual" name="Actual (net)" fill="var(--series-1)" radius={[4, 4, 0, 0]} maxBarSize={20} />
+        <Bar isAnimationActive={false} dataKey="required" name="Required" fill="var(--series-2)" radius={[4, 4, 0, 0]} maxBarSize={20} />
       </BarChart>
     </ResponsiveContainer>
   );
@@ -261,7 +261,7 @@ export function AttendanceTrendChart({ items, onSelect }: { items: TrendBucket[]
             />
           }
         />
-        <Line
+        <Line isAnimationActive={false}
           type="monotone"
           dataKey="pct"
           name="Attendance %"
@@ -289,7 +289,7 @@ export function StatusDistributionChart({ data, onSelect }: {
         <XAxis type="number" hide allowDecimals={false} />
         <YAxis type="category" dataKey="label" {...axis} width={96} />
         <Tooltip cursor={cursor} content={<Tip rows={(p) => [{ label: "Days", value: String(p[0].value), color: p[0].payload && STATUS_META[p[0].payload.status as DayStatus].color }]} />} />
-        <Bar dataKey="count" name="Days" radius={[0, 4, 4, 0]} maxBarSize={18} cursor={onSelect ? "pointer" : undefined} onClick={(d: any) => onSelect?.(d?.payload?.status ?? d?.status)}>
+        <Bar isAnimationActive={false} dataKey="count" name="Days" radius={[0, 4, 4, 0]} maxBarSize={18} cursor={onSelect ? "pointer" : undefined} onClick={(d: any) => onSelect?.(d?.payload?.status ?? d?.status)}>
           {rows.map((r) => (
             <Cell key={r.status} fill={STATUS_META[r.status].color} />
           ))}
@@ -317,7 +317,7 @@ export function TeamDailyChart({ items, onSelectDate }: { items: TrendBucket[]; 
         <YAxis {...axis} allowDecimals={false} />
         <Tooltip cursor={cursor} content={<Tip title={(l) => formatDate(l, { weekday: "short" })} rows={(p) => [...p].reverse().map((x) => ({ label: x.name, value: String(x.value), color: x.color }))} />} />
         {TEAM_STACK.map((s, i) => (
-          <Bar
+          <Bar isAnimationActive={false}
             key={s.key}
             dataKey={s.key}
             name={s.label}
@@ -350,7 +350,7 @@ export function ExceptionTrendChart({ items }: { items: TrendBucket[] }) {
         <YAxis {...axis} allowDecimals={false} />
         <Tooltip cursor={cursor} content={<Tip rows={(p) => p.map((x) => ({ label: x.name, value: String(x.value), color: x.color }))} />} />
         {EXCEPTION_SERIES.map((s) => (
-          <Bar key={s.key} dataKey={s.key} name={s.label} fill={s.color} radius={[4, 4, 0, 0]} maxBarSize={16} />
+          <Bar isAnimationActive={false} key={s.key} dataKey={s.key} name={s.label} fill={s.color} radius={[4, 4, 0, 0]} maxBarSize={16} />
         ))}
       </BarChart>
     </ResponsiveContainer>
@@ -376,7 +376,7 @@ export function RankedBarChart({ data, unit, onSelect, color = "var(--series-1)"
           cursor={cursor}
           content={<Tip rows={(p) => [{ label: unit === "%" ? "Attendance" : "Avg net / day", value: fmt(p[0].value), color }, ...(p[0].payload.hint ? [{ label: "", value: p[0].payload.hint }] : [])]} />}
         />
-        <Bar dataKey="value" fill={color} radius={[0, 4, 4, 0]} maxBarSize={16} cursor={onSelect ? "pointer" : undefined} onClick={(d: any) => onSelect?.(d?.payload?.id ?? d?.id)}>
+        <Bar isAnimationActive={false} dataKey="value" fill={color} radius={[0, 4, 4, 0]} maxBarSize={16} cursor={onSelect ? "pointer" : undefined} onClick={(d: any) => onSelect?.(d?.payload?.id ?? d?.id)}>
           <LabelList dataKey="value" position="right" fill="var(--text-2)" fontSize={11} formatter={(v: any) => (typeof v === "number" ? fmt(v) : "")} />
         </Bar>
       </BarChart>
@@ -393,7 +393,7 @@ export function DistributionChart({ bins }: { bins: { label: string; count: numb
         <XAxis dataKey="label" {...axis} />
         <YAxis {...axis} allowDecimals={false} />
         <Tooltip cursor={cursor} content={<Tip rows={(p) => [{ label: "Employees", value: String(p[0].value), color: "var(--series-1)" }]} />} />
-        <Bar dataKey="count" name="Employees" fill="var(--series-1)" radius={[4, 4, 0, 0]} maxBarSize={40}>
+        <Bar isAnimationActive={false} dataKey="count" name="Employees" fill="var(--series-1)" radius={[4, 4, 0, 0]} maxBarSize={40}>
           <LabelList dataKey="count" position="top" fill="var(--text-2)" fontSize={11} />
         </Bar>
       </BarChart>

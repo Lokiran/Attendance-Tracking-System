@@ -70,7 +70,7 @@ export function DailyCard({ days, loading, error, onRetry, view, onView, onSelec
   return (
     <ChartCard
       id="dash-daily"
-      className={clsx(highlight && "ring-2 ring-brand")}
+      className={clsx("dashboard-details flex-1", highlight && "ring-2 ring-brand")}
       title={view === "hours" ? "Office hours per day" : "Arrival and leaving"}
       subtitle={view === "hours"
         ? <>{formatDate(start)} – {formatDate(end)}{averageMinutes ? <> · average {formatMinutes(averageMinutes)} a day</> : null} · click a bar for the day</>
@@ -87,7 +87,7 @@ export function DailyCard({ days, loading, error, onRetry, view, onView, onSelec
       table={view === "hours"
         ? { columns: ["Date", "Status", "Office hours", "Shift"], rows: hoursRows.map((d) => [formatDate(d.date, { weekday: "short" }), STATUS_LABEL[d.status], d.hours_known ? formatMinutes(d.net_minutes) : "Not recorded", formatMinutes(d.required_minutes)]) }
         : { columns: ["Date", "In", "Out", "Office hours"], rows: withTimes.map((d) => [formatDate(d.date, { weekday: "short" }), clockTime(minutesOfDay(d.first_in)), clockTime(minutesOfDay(d.last_out)), d.hours_known ? formatMinutes(d.net_minutes) : "—"]) }}
-      height={290}
+      height={280}
     >
       {view === "hours"
         ? <DailyHoursChart days={days} onSelectDay={onSelectDay} averageMinutes={averageMinutes} />
@@ -129,7 +129,7 @@ function WeekStrip({ weekStart, byDate, start, end, onSelectDay }: {
             title={label}
             aria-label={label}
             className={clsx(
-              "flex size-7 flex-col items-center justify-center rounded-md border text-[10px] font-medium leading-none transition-transform",
+              "flex size-7 flex-col items-center justify-center rounded-md border text-micro font-medium leading-none transition-transform",
               rec && inRange ? "hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand" : "cursor-default",
               !inRange && "opacity-35",
               off ? "border-line bg-surface-2 text-ink-3" : "border-transparent text-ink",
@@ -172,7 +172,7 @@ export function WeekByWeek({ weeks, buckets, days, start, end, onSelectDay, high
         <EmptyState title="No weeks in this period" description="Pick a longer date range." />
       ) : (
         <div role="table" aria-label="Weeks in the period" className="divide-y divide-line">
-          <div role="row" className="hidden grid-cols-[7rem_9.75rem_2.75rem_minmax(0,1fr)] items-center gap-3 px-5 py-2 text-[11px] font-medium uppercase tracking-wide text-ink-3 md:grid">
+          <div role="row" className="hidden grid-cols-[7rem_9.75rem_2.75rem_minmax(0,1fr)] items-center gap-3 px-5 py-2 text-caption font-medium uppercase tracking-wide text-ink-3 md:grid">
             <span role="columnheader">Week</span>
             <span role="columnheader">Days</span>
             <span role="columnheader">Office</span>
@@ -185,7 +185,7 @@ export function WeekByWeek({ weeks, buckets, days, start, end, onSelectDay, high
               <div key={w.week_start} role="row"
                 className="grid grid-cols-2 items-center gap-x-3 gap-y-2 px-5 py-3 md:grid-cols-[7rem_9.75rem_2.75rem_minmax(0,1fr)]">
                 <div role="cell" className="min-w-0">
-                  <div className="whitespace-nowrap text-[13px] font-medium text-ink">{w.label}</div>
+                  <div className="whitespace-nowrap text-label font-medium text-ink">{w.label}</div>
                   <WeekStatus w={w} />
                 </div>
                 <div role="cell" className="justify-self-end md:justify-self-start">
@@ -207,7 +207,7 @@ export function WeekByWeek({ weeks, buckets, days, start, end, onSelectDay, high
                         <div className="h-full rounded-full" style={{ width: `${pct}%`, background: "var(--series-1)" }} />
                       </div>
                       {b.late > 0 && (
-                        <div className="mt-1 flex items-center gap-1 text-[11px] text-ink-3">
+                        <div className="mt-1 flex items-center gap-1 text-caption text-ink-3">
                           <AlarmClock className="size-3" style={{ color: "var(--serious)" }} aria-hidden />{b.late} late
                         </div>
                       )}

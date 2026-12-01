@@ -42,21 +42,16 @@ export function EmployeeDetailPage() {
               <Link to={user.role === "ADMIN" ? "/admin" : back} className="hover:underline">
                 {user.role === "ADMIN" ? "Organisation" : "Team"}
               </Link>{" "}
-              / {emp.department_name ?? "Unassigned"} / {emp.full_name}
+              / {emp.department_name ?? "Unassigned"}
             </>
           }
           title={
             <span className="flex items-center gap-3">
               <Avatar name={emp.full_name} />
-              <span>
-                {emp.full_name}
-                <span className="block text-sm font-normal text-ink-2">
-                  {emp.employee_code} · {emp.job_title ?? ROLE_LABEL[emp.role]} · reports to {emp.manager_name ?? "—"}
-                  {!emp.is_active && " · inactive"}
-                </span>
-              </span>
+              <span>{emp.full_name}</span>
             </span>
           }
+          description={`${emp.employee_code} · ${emp.job_title ?? ROLE_LABEL[emp.role]} · reports to ${emp.manager_name ?? "—"}${!emp.is_active ? " · inactive" : ""}`}
         />
       }
     />

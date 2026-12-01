@@ -48,7 +48,7 @@ function workingDays(days: number[]): string {
 
 function Fact({ icon, label, value, hint }: { icon: ReactNode; label: string; value: ReactNode; hint?: ReactNode }) {
   return (
-    <div className="flex min-w-0 items-start gap-3 rounded-lg bg-white/[0.06] px-4 py-3 ring-1 ring-white/10">
+    <div className="flex min-w-0 items-start gap-3 rounded-lg bg-secondary-glass px-4 py-3 ring-1 ring-secondary-glass-line">
       <span className="mt-0.5 text-on-secondary-muted" aria-hidden>{icon}</span>
       <div className="min-w-0">
         <div className="text-xs text-on-secondary-muted">{label}</div>
@@ -85,7 +85,7 @@ export function TodayCard({ user }: { user: Profile }) {
 
   return (
     <Card className="overflow-hidden border-0 tone-secondary">
-      <div className="grid gap-5 p-5 sm:p-6 lg:grid-cols-[1fr_auto] lg:items-center">
+      <div className="grid gap-4 px-4 py-4 sm:px-5 lg:grid-cols-[1fr_auto] lg:items-center">
         <div className="min-w-0">
           <p className="flex items-center gap-1.5 text-sm text-on-secondary-muted">
             <PartIcon className="size-4" aria-hidden />

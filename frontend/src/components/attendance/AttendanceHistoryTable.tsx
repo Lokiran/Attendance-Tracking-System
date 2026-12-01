@@ -26,7 +26,7 @@ const COLUMNS: Column<DayRecord>[] = [
     cell: (r) => (
       <div className="space-y-1">
         <ExceptionTags codes={r.exceptions} />
-        {r.holiday_name && <div className="text-[11px] text-ink-3">{r.holiday_name}</div>}
+        {r.holiday_name && <div className="text-caption text-ink-3">{r.holiday_name}</div>}
       </div>
     ),
   },

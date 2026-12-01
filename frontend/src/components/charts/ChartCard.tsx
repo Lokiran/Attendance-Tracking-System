@@ -36,7 +36,7 @@ export function ChartCard({ title, subtitle, actions, loading, error, onRetry, i
   else if (isEmpty) body = <EmptyState title="No data for this period" description={emptyText ?? "Adjust the date range or filters."} />;
   else if (asTable && table)
     body = (
-      <div className="max-h-[320px] overflow-auto px-4 pb-3">
+      <div className="data-table-scroll max-h-(--chart-table-height) overflow-auto px-4 pb-3" tabIndex={0} role="region" aria-label={`${title} data table`}>
         <table className="w-full text-xs">
           <thead className="sticky top-0 bg-surface">
             <tr className="border-b border-line text-left text-ink-3">
@@ -63,15 +63,17 @@ export function ChartCard({ title, subtitle, actions, loading, error, onRetry, i
     );
   else
     body = (
-      <div className="px-2 pb-3 pt-2">
+      <div className="flex min-w-0 flex-1 flex-col px-2 pb-3 pt-3">
         {legend && <div className="px-3 pb-2">{legend}</div>}
-        <div style={{ height }}>{children}</div>
+        <div role="group" aria-label={title} className="min-w-0 flex-1" style={{ minHeight: height }}>
+          <div style={{ height }}>{children}</div>
+        </div>
         {footer}
       </div>
     );
 
   return (
-    <Card id={id} className={clsx("flex min-w-0 scroll-mt-24 flex-col", className)}>
+    <Card id={id} role="region" aria-label={title} className={clsx("flex min-w-0 flex-col", className)}>
       <CardHeader
         title={title}
         subtitle={subtitle}
@@ -82,7 +84,7 @@ export function ChartCard({ title, subtitle, actions, loading, error, onRetry, i
               <button
                 type="button"
                 onClick={() => setAsTable((t) => !t)}
-                className="rounded-md p-1.5 text-ink-3 hover:bg-surface-2 hover:text-ink"
+                className="rounded-control border border-line p-1.5 text-ink-3 hover:bg-surface-2 hover:text-ink"
                 aria-label={asTable ? "Show chart" : "Show data table"}
                 title={asTable ? "Show chart" : "Show data table"}
               >

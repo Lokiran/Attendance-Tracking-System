@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 
 import { AttendanceTrendChart, EXCEPTION_SERIES, ExceptionTrendChart, RankedBarChart, TEAM_STACK, TeamDailyChart } from "@/components/charts/Charts";
 import { ChartCard, Legend } from "@/components/charts/ChartCard";
+import { ReportingPeriod } from "@/components/layout/ReportingPeriod";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { DataTable, Pagination, type Column, type SortState } from "@/components/ui/DataTable";
@@ -83,7 +84,7 @@ export function TeamDashboardView({ scope, title, description, breadcrumb, extra
               {r.full_name}
             </Link>
             {(r.job_title || r.department_name) && <p className="text-xs text-ink-2">{[r.job_title, r.department_name].filter(Boolean).join(" · ")}</p>}
-            <p className="tabular text-[11px] text-ink-3">{r.employee_code}</p>
+            <p className="tabular text-caption text-ink-3">{r.employee_code}</p>
           </div>
         </div>
       ),
@@ -165,20 +166,20 @@ export function TeamDashboardView({ scope, title, description, breadcrumb, extra
   const exportParams = { ...scope, start, end };
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-4 sm:space-y-5">
       <PageHeader
         title={title}
         description={description}
         breadcrumb={breadcrumb}
         actions={<LastUpdated updatedAt={overview.dataUpdatedAt || undefined} fetching={overview.isFetching} onRefresh={() => { overview.refetch(); rows.refetch(); lowAttendance.refetch(); lowHours.refetch(); daily.refetch(); trend.refetch(); exceptions.refetch(); }} />}
       />
-      <Card className="flex flex-wrap items-center gap-3 px-4 py-3">
-        <DateRangeFilter start={start} end={end} onChange={setRange} />
+      <DateRangeFilter start={start} end={end} onChange={setRange} />
+      <ReportingPeriod>
         <div className="flex items-center gap-2">
-          <label htmlFor="on-date" className="text-xs text-ink-3">Status on</label>
+          <label htmlFor="on-date" className="shrink-0 text-xs font-medium text-ink-2">Status on</label>
           <Input id="on-date" type="date" className="w-40" value={onDate} max={today} onChange={(e) => e.target.value && set({ on_date: e.target.value === today ? null : e.target.value })} />
         </div>
-      </Card>
+      </ReportingPeriod>
 
       {overview.isError ? (
         <Card><ErrorState error={overview.error} onRetry={() => overview.refetch()} /></Card>
@@ -249,7 +250,7 @@ export function TeamDashboardView({ scope, title, description, breadcrumb, extra
         {rows.data && <Pagination page={page} pageSize={10} total={rows.data.total} onPage={(p) => set({ page: p }, false)} />}
       </Card>
 
-      <div className="grid gap-5 xl:grid-cols-2">
+      <div className="grid min-w-0 gap-4 xl:grid-cols-2">
         <ChartCard
           title="Daily team attendance"
           subtitle="People per status each day · click a day to inspect it"

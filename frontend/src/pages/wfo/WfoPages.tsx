@@ -223,7 +223,6 @@ export function TeamWfoPage() {
         <>
           <TotalsCards totals={q.data?.totals} loading={q.isLoading} />
           {q.data && <PolicyLine policy={q.data.policy} />}
-          {q.data && <MembersChart rows={q.data.rows} policyDays={Math.max(0, ...q.data.rows.map((r) => r.required_days))} link={link} />}
           <Card>
             <CardHeader title="Team members" actions={<>
               <SearchInput value={search} onChange={setSearch} placeholder="Name or employee ID" label="Search team" />
@@ -232,6 +231,7 @@ export function TeamWfoPage() {
             <DataTable caption="Team office days" columns={rowColumns(link)} rows={rows} rowKey={(r) => r.employee.id} loading={q.isLoading}
               sort={sort} onSort={setSort} empty={<EmptyState title={onlyBad ? "Everyone is compliant" : "No one in your team"} />} />
           </Card>
+          {q.data && <MembersChart rows={q.data.rows} policyDays={Math.max(0, ...q.data.rows.map((r) => r.required_days))} link={link} />}
         </>
       )}
     </div>
@@ -283,10 +283,10 @@ export function OrgWfoPage() {
           <Card>
             <CardHeader title="By manager" subtitle="Grouped by each person's direct manager. Expand a manager to see their people." />
             {!q.data ? <PageSkeleton /> : q.data.groups.length === 0 ? <EmptyState title="No one matches these filters" /> : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[720px] border-collapse text-sm">
+              <div className="data-table-scroll max-h-(--table-height) overflow-auto" role="region" aria-label="WFO by manager table region" tabIndex={0}>
+                <table className="w-full min-w-(--group-table-width) border-collapse text-sm">
                   <caption className="sr-only">WFO by manager</caption>
-                  <thead>
+                  <thead className="sticky top-0 z-10">
                     <tr className="border-b border-line bg-secondary-soft text-left text-xs text-ink-2">
                       <th scope="col" className="px-4 py-2.5 font-medium">Manager / employee</th>
                       <th scope="col" className="px-4 py-2.5 text-right font-medium">People</th>

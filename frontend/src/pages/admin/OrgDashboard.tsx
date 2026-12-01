@@ -45,7 +45,7 @@ function Comparisons({ start, end, onDate }: { start: string; end: string; onDat
 
   return (
     <>
-      <div className="grid gap-5 xl:grid-cols-2">
+      <div className="grid min-w-0 gap-4 xl:grid-cols-2">
         <ChartCard
           title="Department-wise attendance"
           subtitle="Attendance % in the period · click to open the department"
