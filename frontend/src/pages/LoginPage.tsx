@@ -2,18 +2,15 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertCircle,
-  BarChart3,
   CalendarCheck,
   ChevronDown,
   Eye,
   EyeOff,
-  FileSpreadsheet,
   FlaskConical,
   Info,
   KeyRound,
   Lock,
   Mail,
-  Users,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
@@ -22,6 +19,7 @@ import { z } from "zod";
 
 import { useAuth } from "@/auth/AuthContext";
 import { Button, buttonClass } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
 import { Field, Input } from "@/components/ui/Fields";
 import { api, errorMessage } from "@/lib/api";
 import type { AuthProviders } from "@/lib/types";
@@ -45,39 +43,29 @@ const ENTRA_FAILED = "Microsoft sign-in didn't work. Please try again, or contac
 // If the providers request fails, offer the password form rather than an empty page.
 const FALLBACK: AuthProviders = { password: true, entra: false, dev: false };
 
-const FEATURES: { icon: typeof FileSpreadsheet; title: string; text: string }[] = [
-  { icon: FileSpreadsheet, title: "Monthly timesheets", text: "HR imports Excel, CSV or PDF timesheets, with a preview before anything changes." },
-  { icon: BarChart3, title: "WFO targets at a glance", text: "Office days against the monthly target, colour-coded so everyone knows where they stand." },
-  { icon: Users, title: "A view for every role", text: "Employees see their month, managers their team, HR the whole organisation." },
-];
+function SignInBrand() {
+  return (
+    <div className="flex items-center gap-3">
+      <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-control bg-brand text-on-brand">
+        <CalendarCheck className="size-5" aria-hidden />
+      </span>
+      <div>
+        <p className="font-semibold tracking-tight">Nexa Attendance</p>
+        <p className="text-xs text-ink-3">Nexa Technologies</p>
+      </div>
+    </div>
+  );
+}
 
 function BrandPanel() {
   return (
-    <aside className="tone-secondary hidden lg:flex lg:w-[46%] lg:flex-col lg:justify-between xl:w-1/2">
-      <div className="px-12 pt-12">
-        <div className="flex items-center gap-3">
-          <span className="inline-flex size-10 items-center justify-center rounded-xl bg-brand text-on-brand"><CalendarCheck className="size-5" aria-hidden /></span>
-          <div>
-            <p className="text-base font-semibold text-on-secondary">Nexa Attendance</p>
-            <p className="text-xs text-on-secondary-muted">Nexa Technologies</p>
-          </div>
-        </div>
-        <h2 className="mt-14 max-w-md text-3xl font-semibold leading-tight tracking-tight text-on-secondary">
-          Office attendance, straight from your monthly timesheets.
-        </h2>
-        <ul className="mt-8 max-w-md space-y-5">
-          {FEATURES.map(({ icon: Icon, title, text }) => (
-            <li key={title} className="flex gap-3">
-              <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/10 text-on-secondary"><Icon className="size-4" aria-hidden /></span>
-              <div>
-                <p className="text-sm font-semibold text-on-secondary">{title}</p>
-                <p className="mt-0.5 text-sm text-on-secondary-muted">{text}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
+    <aside className="sign-in-brand tone-secondary relative hidden min-w-0 flex-col justify-between overflow-hidden rounded-overlay p-8 lg:flex xl:p-12">
+      <SignInBrand />
+      <div className="relative">
+        <h2 className="max-w-lg text-3xl font-semibold leading-tight tracking-tight xl:text-5xl">Office attendance and working hours</h2>
+        <p className="mt-4 max-w-sm text-base leading-relaxed text-ink-2">Review your working days and office hours from the timesheets uploaded by HR.</p>
       </div>
-      <p className="px-12 pb-12 text-xs text-on-secondary-muted">© Nexa Technologies · Attendance tracking</p>
+      <CalendarCheck className="relative size-12 text-on-secondary-muted" strokeWidth={1.5} aria-hidden />
     </aside>
   );
 }
@@ -85,7 +73,7 @@ function BrandPanel() {
 function Alert({ tone, children }: { tone: "error" | "info"; children: ReactNode }) {
   const Icon = tone === "error" ? AlertCircle : Info;
   return (
-    <div role="alert" className="mt-5 flex gap-2.5 rounded-lg border border-line bg-surface-2 p-3 text-sm text-ink">
+    <div role="alert" className="mt-5 flex gap-3 rounded-control border border-line bg-surface-2 p-3 text-sm text-ink">
       <Icon className="mt-0.5 size-4 shrink-0" style={{ color: tone === "error" ? "var(--critical)" : "var(--warning)" }} aria-hidden />
       <span>{children}</span>
     </div>
@@ -157,26 +145,18 @@ export function LoginPage() {
   const passwordField = form.register("password");
 
   return (
-    <div className="flex min-h-screen bg-bg">
+    <div className="grid min-h-dvh bg-bg lg:grid-cols-2 lg:gap-4 lg:p-4">
       <BrandPanel />
 
-      <main className="flex flex-1 items-center justify-center px-4 py-10 sm:px-8">
+      <main className="flex min-w-0 items-center justify-center px-4 py-6 sm:px-8 sm:py-10">
         <div className="w-full max-w-md">
           {/* compact brand header on small screens (the side panel is hidden there) */}
-          <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <span className="inline-flex size-10 items-center justify-center rounded-xl bg-brand text-on-brand" aria-hidden>
-              <CalendarCheck className="size-5" />
-            </span>
-            <div>
-              <p className="text-lg font-semibold text-ink">Nexa Attendance</p>
-              <p className="text-xs text-ink-3">Office attendance tracker</p>
-            </div>
-          </div>
+          <div className="mb-6 lg:hidden"><SignInBrand /></div>
 
-          <div className="rounded-2xl border border-line bg-surface p-6 shadow-card sm:p-8">
-            <h1 className="text-2xl font-semibold tracking-tight text-ink">Sign in</h1>
-            <p className="mt-1.5 text-sm text-ink-2">
-              Welcome back. {p?.entra ? "Use your work Microsoft account." : "Use your work email and password."}
+          <Card className="p-5 sm:p-8">
+            <h1 className="text-3xl font-semibold tracking-tight text-ink">Sign in</h1>
+            <p className="mt-2 text-sm leading-relaxed text-ink-2">
+              {p?.entra ? "Continue with your work Microsoft account." : p?.password ? "Use your work email and password." : "Choose a sign-in option below."}
             </p>
 
             {error ? <Alert tone="error">{error}</Alert> : notice ? <Alert tone="info">{notice}</Alert> : null}
@@ -240,13 +220,13 @@ export function LoginPage() {
                 )}
 
                 {p.dev && (
-                  <details className="group mt-6 rounded-xl border border-dashed border-line-strong" open={!p.password && !p.entra}>
+                  <details className="group mt-5 rounded-control border border-line-strong bg-surface-2" open={!p.password && !p.entra}>
                     <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-medium text-ink [&::-webkit-details-marker]:hidden">
                       <FlaskConical className="size-4" style={{ color: "var(--warning)" }} aria-hidden />
                       Development sign-in (no password)
                       <ChevronDown className="ml-auto size-4 text-ink-3 transition-transform group-open:rotate-180" aria-hidden />
                     </summary>
-                    <form onSubmit={onDevLogin} className="space-y-3 border-t border-dashed border-line-strong px-4 pb-4 pt-3">
+                    <form onSubmit={onDevLogin} className="space-y-3 border-t border-line px-4 pb-4 pt-3">
                       <p className="text-xs text-ink-3">For local testing only: turned on by DEV_LOGIN_ENABLED and impossible in production.</p>
                       <Field label="Sign in as (email or employee ID)" htmlFor="dev-email">
                         <Input id="dev-email" value={devEmail} onChange={(e) => setDevEmail(e.target.value)} placeholder="e.g. 25298 or name@company.com"
@@ -260,11 +240,9 @@ export function LoginPage() {
                 )}
               </>
             )}
-          </div>
+          </Card>
 
           <p className="mt-6 text-center text-xs leading-relaxed text-ink-3">
-            Attendance comes from the monthly timesheets HR imports; this app does not record or verify presence itself.
-            <br />
             Trouble signing in? Contact HR.
           </p>
         </div>
