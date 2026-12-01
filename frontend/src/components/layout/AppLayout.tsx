@@ -4,6 +4,8 @@ import {
   Building2,
   CalendarCheck,
   CalendarDays,
+  ChevronDown,
+  ChevronRight,
   ChevronsLeft,
   ChevronsRight,
   FileSpreadsheet,
@@ -27,6 +29,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { useAuth } from "@/auth/AuthContext";
+import { ReportingPeriodTarget } from "@/components/layout/ReportingPeriod";
 import { Avatar } from "@/components/ui/Misc";
 import { PageSkeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
@@ -44,7 +47,7 @@ interface NavItem {
 
 const SECTIONS: { title: string; items: NavItem[] }[] = [
   {
-    title: "My workspace",
+    title: "Workspace",
     items: [
       { to: "/", label: "My dashboard", icon: LayoutDashboard, end: true },
       { to: "/my/wfo", label: "Office days", icon: Building },
@@ -100,11 +103,14 @@ function applyTheme(t: Theme) {
 
 function Sidebar({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
   const { user } = useAuth();
+  const { pathname } = useLocation();
+  const [hiddenSections, setHiddenSections] = useState<string[]>([]);
   return (
-    <nav aria-label="Main" className="flex h-full flex-col gap-5 overflow-y-auto px-3 py-4">
-      <div className={clsx("flex items-center gap-2 px-2", collapsed && "justify-center px-0")}>
-        <span className="inline-flex size-8 items-center justify-center rounded-lg bg-brand text-on-brand" aria-hidden>
-          <CalendarCheck className="size-4" />
+    <nav aria-label="Main" className="flex h-full flex-col gap-4 overflow-y-auto px-3 py-4">
+      <NavLink to="/" onClick={onNavigate} aria-label="Nexa Attendance home"
+        className={clsx("flex items-center gap-3 rounded-control px-2 py-1", collapsed && "justify-center px-0")}>
+        <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-control bg-brand text-on-brand" aria-hidden>
+          <CalendarCheck className="size-5" />
         </span>
         {!collapsed && (
           <div className="leading-tight">
@@ -112,16 +118,25 @@ function Sidebar({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: (
             <div className="text-[11px] text-on-secondary-muted">Nexa Technologies</div>
           </div>
         )}
-      </div>
+      </NavLink>
       {SECTIONS.map((section) => {
         const items = section.items.filter((i) => !i.roles || (user && i.roles.includes(user.role)));
         if (!items.length) return null;
+        const activeSection = items.some((item) => pathname === item.to || (!item.end && pathname.startsWith(item.to + "/")));
+        const expanded = collapsed || !hiddenSections.includes(section.title);
         return (
-          <div key={section.title}>
-            {!collapsed && <div className="mb-1 px-2 text-[11px] font-semibold uppercase tracking-wider text-on-secondary-muted">{section.title}</div>}
-            <ul className="space-y-0.5">
-              {items.map((item) => (
-                <li key={item.to}>
+          <section key={section.title} aria-label={section.title} className="border-t border-secondary-line pt-3">
+            {!collapsed && (
+              <button type="button" aria-expanded={expanded}
+                className={clsx("mb-1 flex w-full items-center justify-between rounded-control px-2 py-1 text-left text-xs font-semibold text-on-secondary-muted hover:bg-secondary-raised hover:text-on-secondary", activeSection && "text-on-secondary")}
+                onClick={() => setHiddenSections((sections) => expanded ? [...sections, section.title] : sections.filter((title) => title !== section.title))}>
+                {section.title}
+                {expanded ? <ChevronDown className="size-3.5" aria-hidden /> : <ChevronRight className="size-3.5" aria-hidden />}
+              </button>
+            )}
+            {expanded && <ul className="space-y-1">
+              {items.map((item, index) => (
+                <li key={item.to} className={section.title === "Administration" && (index === 3 || index === 5) ? "mt-2 border-t border-secondary-line pt-2" : undefined}>
                   <NavLink
                     to={item.to}
                     end={item.end}
@@ -129,10 +144,10 @@ function Sidebar({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: (
                     title={collapsed ? item.label : undefined}
                     className={({ isActive }) =>
                       clsx(
-                        "group relative flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors",
+                        "group relative flex min-h-9 items-center gap-3 rounded-control px-2.5 py-1.5 text-sm transition-colors duration-(--motion-ui)",
                         collapsed && "justify-center",
                         isActive
-                          ? "active bg-brand font-medium text-on-brand shadow-sm"
+                          ? "active bg-brand font-semibold text-on-brand"
                           : "text-on-secondary-muted hover:bg-secondary-raised hover:text-on-secondary",
                       )
                     }
@@ -142,8 +157,8 @@ function Sidebar({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: (
                   </NavLink>
                 </li>
               ))}
-            </ul>
-          </div>
+            </ul>}
+          </section>
         );
       })}
     </nav>
@@ -174,16 +189,18 @@ function ProfileMenu() {
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="flex items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-secondary-raised"
+        aria-label={`Account menu for ${user.full_name}`}
+        className="flex items-center gap-2 rounded-control px-1.5 py-1 hover:bg-secondary-raised"
       >
         <Avatar name={user.full_name} size="sm" />
         <span className="hidden text-left leading-tight sm:block">
           <span className="block text-sm font-medium text-on-secondary">{user.full_name}</span>
           <span className="block text-[11px] text-on-secondary-muted">{ROLE_LABEL[user.role]}</span>
         </span>
+        <ChevronDown className="hidden size-3.5 text-on-secondary-muted sm:block" aria-hidden />
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 z-40 mt-2 w-60 rounded-xl border border-line bg-surface p-1.5 shadow-lg">
+        <div role="menu" className="absolute right-0 z-(--layer-menu) mt-2 w-60 rounded-panel border border-line bg-surface p-1.5 shadow-overlay">
           <div className="border-b border-line px-2.5 pb-2 pt-1">
             <div className="text-sm font-medium text-ink">{user.full_name}</div>
             <div className="truncate text-xs text-ink-3">{user.email}</div>
@@ -242,38 +259,62 @@ function ThemeToggle() {
 }
 
 export function AppLayout() {
-  const [collapsed, setCollapsed] = useState(() => readPref("ats-sidebar", "open") === "collapsed");
+  const [collapsed, setCollapsed] = useState(() => readPref(
+    "ats-sidebar", window.matchMedia?.("(max-width: 1279px)").matches ? "collapsed" : "open",
+  ) === "collapsed");
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [periodTarget, setPeriodTarget] = useState<HTMLDivElement | null>(null);
+  const drawer = useRef<HTMLDialogElement>(null);
   const location = useLocation();
   useEffect(() => setMobileOpen(false), [location.pathname]);
+  useEffect(() => {
+    const panel = drawer.current;
+    if (!panel) return;
+    if (mobileOpen && !panel.open) panel.showModal();
+    if (!mobileOpen && panel.open) panel.close();
+  }, [mobileOpen]);
+  useEffect(() => {
+    const desktop = window.matchMedia?.("(min-width: 768px)");
+    if (!desktop) return;
+    const close = () => { if (desktop.matches) setMobileOpen(false); };
+    desktop.addEventListener("change", close);
+    return () => desktop.removeEventListener("change", close);
+  }, []);
+  const items = SECTIONS.flatMap((section) => section.items.map((item) => ({ ...item, section: section.title })));
+  const active = items.find((item) => item.to === location.pathname)
+    ?? items.find((item) => !item.end && location.pathname.startsWith(item.to + "/"));
+  const isPerson = location.pathname.startsWith("/people/");
+  const section = active?.section ?? (isPerson ? "Team" : location.pathname.startsWith("/admin/") ? "Administration" : "Workspace");
+  const page = active?.label ?? (isPerson ? "Person attendance" : location.pathname === "/profile" ? "Profile" : "Attendance");
 
   return (
-    <div className="flex min-h-screen">
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2">
+    <div className="app-shell flex min-h-dvh">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-(--layer-toast) focus:rounded-control focus:bg-surface focus:px-3 focus:py-2">
         Skip to content
       </a>
       <aside
         className={clsx(
-          "sticky top-0 hidden h-screen shrink-0 border-r border-secondary-line bg-secondary transition-[width] lg:block",
-          collapsed ? "w-16" : "w-60",
+          "app-sidebar sticky top-0 hidden h-dvh shrink-0 border-r border-secondary-line bg-secondary transition-[width] duration-(--motion-ui) md:block",
+          collapsed ? "w-(--shell-rail-compact)" : "w-(--shell-rail)",
         )}
       >
         <Sidebar collapsed={collapsed} />
       </aside>
-      {mobileOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setMobileOpen(false)} aria-hidden />
-          <aside className="absolute inset-y-0 left-0 w-64 border-r border-secondary-line bg-secondary" aria-label="Navigation drawer">
-            <button onClick={() => setMobileOpen(false)} className="absolute right-2 top-3 rounded-md p-1.5 text-on-secondary-muted hover:bg-secondary-raised hover:text-on-secondary" aria-label="Close navigation">
-              <X className="size-4" />
-            </button>
-            <Sidebar collapsed={false} onNavigate={() => setMobileOpen(false)} />
-          </aside>
-        </div>
-      )}
+      <dialog ref={drawer} aria-label="Navigation drawer" onClose={() => setMobileOpen(false)}
+        onClick={(event) => { if (event.target === event.currentTarget) setMobileOpen(false); }}
+        className="app-sidebar fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-(--shell-rail) max-w-full border-r border-secondary-line bg-secondary text-on-secondary shadow-overlay backdrop:bg-scrim">
+        {mobileOpen && <>
+          <button autoFocus onClick={() => setMobileOpen(false)}
+            className="absolute right-2 top-4 rounded-control p-2 text-on-secondary-muted hover:bg-secondary-raised hover:text-on-secondary" aria-label="Close navigation">
+            <X className="size-4" />
+          </button>
+          <Sidebar collapsed={false} onNavigate={() => setMobileOpen(false)} />
+        </>}
+      </dialog>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-secondary-line bg-secondary px-4 text-on-secondary sm:px-6">
-          <button onClick={() => setMobileOpen(true)} className="rounded-lg p-2 text-on-secondary-muted hover:bg-secondary-raised hover:text-on-secondary lg:hidden" aria-label="Open navigation">
+        <header className="app-topbar sticky top-0 z-(--layer-sticky)">
+        <div className="topbar-row flex min-h-(--shell-top) items-center gap-2 border-b border-secondary-line bg-secondary px-3 text-on-secondary sm:px-5">
+          <button onClick={() => setMobileOpen(true)} className="rounded-control p-2 text-on-secondary-muted hover:bg-secondary-raised hover:text-on-secondary md:hidden" aria-label="Open navigation" aria-expanded={mobileOpen}>
             <Menu className="size-5" />
           </button>
           <button
@@ -283,20 +324,29 @@ export function AppLayout() {
                 return !c;
               });
             }}
-            className="hidden rounded-lg p-2 text-on-secondary-muted hover:bg-secondary-raised hover:text-on-secondary lg:inline-flex"
+            className="hidden rounded-control p-2 text-on-secondary-muted hover:bg-secondary-raised hover:text-on-secondary md:inline-flex"
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
             {collapsed ? <ChevronsRight className="size-4" /> : <ChevronsLeft className="size-4" />}
           </button>
-          <div className="hidden text-sm text-on-secondary-muted sm:block">{formatDate(todayInOffice(), { weekday: "long" })}</div>
-          <div className="ml-auto flex items-center gap-1">
+          <nav aria-label="Page location" className="flex min-w-0 items-center gap-2 text-sm">
+            <span className="hidden text-on-secondary-muted lg:inline">{section}</span>
+            <ChevronRight className="hidden size-3.5 shrink-0 text-on-secondary-muted lg:block" aria-hidden />
+            <span className="truncate font-semibold" aria-current="page">{page}</span>
+          </nav>
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            <span className="hidden items-center gap-2 border-r border-secondary-line pr-3 text-xs text-on-secondary-muted sm:flex">
+              <CalendarDays className="size-4" aria-hidden /> {formatDate(todayInOffice(), { weekday: "short" })}
+            </span>
             <ThemeToggle />
             <ProfileMenu />
           </div>
+        </div>
+        <div ref={setPeriodTarget} className="reporting-period border-b border-line bg-surface px-3 py-2 sm:px-5" />
         </header>
-        <main id="main" className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-5 sm:px-6 sm:py-6">
+        <main id="main" className="mx-auto w-full min-w-0 max-w-(--page-max) flex-1 px-3 py-4 sm:px-5 lg:px-7 lg:py-6">
           <Suspense fallback={<PageSkeleton />}>
-            <Outlet />
+            <ReportingPeriodTarget.Provider value={periodTarget}><Outlet /></ReportingPeriodTarget.Provider>
           </Suspense>
         </main>
       </div>

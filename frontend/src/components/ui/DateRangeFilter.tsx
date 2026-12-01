@@ -1,6 +1,7 @@
 import { CalendarRange } from "lucide-react";
 import { useId } from "react";
 
+import { ReportingPeriod } from "@/components/layout/ReportingPeriod";
 import { presetRange, todayInOffice, type RangePreset } from "@/lib/dates";
 
 const PRESETS: { value: RangePreset; label: string }[] = [
@@ -30,7 +31,7 @@ export function DateRangeFilter({ start, end, onChange }: {
   const today = todayInOffice();
   const invalid = end < start;
   return (
-    <fieldset className="flex flex-wrap items-center gap-2">
+    <ReportingPeriod><fieldset className="flex min-w-0 flex-wrap items-center gap-2">
       <legend className="sr-only">Reporting period</legend>
       <CalendarRange className="size-4 text-ink-3" aria-hidden />
       <label htmlFor={id + "p"} className="sr-only">
@@ -80,6 +81,6 @@ export function DateRangeFilter({ start, end, onChange }: {
           End date is before start date
         </span>
       )}
-    </fieldset>
+    </fieldset></ReportingPeriod>
   );
 }
