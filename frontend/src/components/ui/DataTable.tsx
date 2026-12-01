@@ -1,6 +1,6 @@
 import { clsx } from "clsx";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { Button } from "./Button";
 import { TableSkeleton } from "./Skeleton";
@@ -11,6 +11,8 @@ export interface Column<T> {
   header: string;
   cell: (row: T) => ReactNode;
   sortable?: boolean;
+  /** Sort the rows already loaded by this table, without changing the API request. */
+  sortValue?: (row: T) => string | number | null | undefined;
   align?: "left" | "right";
   className?: string;
 }
@@ -19,6 +21,8 @@ export interface SortState {
   sort: string;
   order: "asc" | "desc";
 }
+
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 
 /** Server-driven table: sorting/pagination state lives in the caller (usually the URL). */
 export function DataTable<T>({
@@ -33,6 +37,7 @@ export function DataTable<T>({
   onRowClick,
   empty,
   caption,
+  density = "standard",
 }: {
   columns: Column<T>[];
   rows: T[] | undefined;
@@ -45,31 +50,44 @@ export function DataTable<T>({
   onRowClick?: (row: T) => void;
   empty?: ReactNode;
   caption?: string;
+  density?: "standard" | "compact";
 }) {
+  const [localSort, setLocalSort] = useState<SortState>();
   if (error) return <ErrorState error={error} onRetry={onRetry} />;
   if (loading && !rows) return <TableSkeleton />;
   if (!rows?.length) return <>{empty ?? <EmptyState title="No records found" description="Try a different period or filter." />}</>;
+  const current = onSort ? sort : localSort;
+  const valueOf = !onSort && columns.find((column) => column.key === current?.sort)?.sortValue;
+  const displayed = valueOf ? [...rows].sort((a, b) => {
+    const left = valueOf(a);
+    const right = valueOf(b);
+    if (left == null || right == null) return Number(left == null) - Number(right == null);
+    const comparison = typeof left === "number" && typeof right === "number" ? left - right : collator.compare(String(left), String(right));
+    return current?.order === "desc" ? -comparison : comparison;
+  }) : rows;
+  const cellSpace = density === "compact" ? "px-3 py-2.5" : "px-4 py-3";
 
   return (
-    <div className={clsx("overflow-x-auto", loading && "opacity-60 transition-opacity")}>
-      <table className="w-full min-w-[640px] border-collapse text-sm">
+    <div role="region" aria-label={caption ? `${caption} table region` : "Data table"} aria-busy={loading || undefined} tabIndex={0}
+      className="data-table-scroll max-h-(--table-height) min-w-0 overflow-auto overscroll-contain focus-visible:outline-offset-[-2px]">
+      <table className="w-full border-separate border-spacing-0 text-sm">
         {caption && <caption className="sr-only">{caption}</caption>}
-        <thead>
-          <tr className="border-b border-line bg-secondary-soft text-left text-xs text-ink-2">
+        <thead className="sticky top-0 z-10">
+          <tr className="bg-secondary-soft text-left text-xs text-ink-2">
             {columns.map((c) => {
-              const active = sort?.sort === c.key;
-              const ariaSort = active ? (sort?.order === "asc" ? "ascending" : "descending") : undefined;
+              const active = current?.sort === c.key;
+              const ariaSort = active ? (current?.order === "asc" ? "ascending" : "descending") : undefined;
               return (
-                <th key={c.key} scope="col" aria-sort={ariaSort} className={clsx("whitespace-nowrap px-4 py-2.5 font-medium", c.align === "right" && "text-right", c.className)}>
-                  {c.sortable && onSort ? (
+                <th key={c.key} scope="col" aria-sort={ariaSort} className={clsx("whitespace-nowrap border-b border-line font-semibold", cellSpace, c.align === "right" && "text-right", c.className)}>
+                  {(onSort ? c.sortable : !!c.sortValue) ? (
                     <button
                       type="button"
-                      onClick={() => onSort({ sort: c.key, order: active && sort?.order === "asc" ? "desc" : "asc" })}
-                      className="inline-flex items-center gap-1 hover:text-ink"
+                      onClick={() => (onSort ?? setLocalSort)({ sort: c.key, order: active && current?.order === "asc" ? "desc" : "asc" })}
+                      className={clsx("inline-flex items-center gap-1 rounded-control hover:text-ink", active && "text-brand-text")}
                     >
                       {c.header}
                       {active ? (
-                        sort?.order === "asc" ? <ArrowUp className="size-3" aria-hidden /> : <ArrowDown className="size-3" aria-hidden />
+                        current?.order === "asc" ? <ArrowUp className="size-3" aria-hidden /> : <ArrowDown className="size-3" aria-hidden />
                       ) : (
                         <ArrowUpDown className="size-3 opacity-50" aria-hidden />
                       )}
@@ -83,14 +101,14 @@ export function DataTable<T>({
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
+          {displayed.map((row) => (
             <tr
               key={rowKey(row)}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
-              className={clsx("border-b border-line last:border-0", onRowClick && "cursor-pointer hover:bg-surface-2")}
+              className={clsx("even:bg-surface-2/50 focus-within:bg-brand-soft hover:bg-surface-2", onRowClick && "cursor-pointer")}
             >
               {columns.map((c) => (
-                <td key={c.key} className={clsx("px-4 py-2.5 align-middle text-ink", c.align === "right" && "tabular text-right", c.className)}>
+                <td key={c.key} className={clsx("border-b border-line align-middle text-ink", cellSpace, c.align === "right" && "tabular text-right", c.className)}>
                   {c.cell(row)}
                 </td>
               ))}

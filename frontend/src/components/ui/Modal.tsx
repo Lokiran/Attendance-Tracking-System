@@ -14,6 +14,7 @@ export function Modal({ open, onClose, title, description, children, footer, siz
   size?: "sm" | "md" | "lg";
 }) {
   const titleId = useId();
+  const descriptionId = useId();
   const panel = useRef<HTMLDivElement>(null);
   // Latest onClose without re-running the focus effect on every parent render.
   const closeRef = useRef(onClose);
@@ -22,6 +23,7 @@ export function Modal({ open, onClose, title, description, children, footer, siz
   useEffect(() => {
     if (!open) return;
     const previous = document.activeElement as HTMLElement | null;
+    const previousOverflow = document.body.style.overflow;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") closeRef.current();
       if (e.key === "Tab" && panel.current) {
@@ -50,7 +52,7 @@ export function Modal({ open, onClose, title, description, children, footer, siz
     return () => {
       clearTimeout(t);
       document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
+      document.body.style.overflow = previousOverflow;
       previous?.focus?.();
     };
   }, [open]);
@@ -58,21 +60,22 @@ export function Modal({ open, onClose, title, description, children, footer, siz
   if (!open) return null;
   const width = { sm: "max-w-md", md: "max-w-lg", lg: "max-w-3xl" }[size];
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4">
-      <div className="absolute inset-0 bg-black/45" onClick={onClose} aria-hidden />
+    <div className="fixed inset-0 z-(--layer-overlay) flex items-end justify-center sm:items-center sm:p-4">
+      <div className="absolute inset-0 bg-scrim" onClick={onClose} aria-hidden />
       <div
         ref={panel}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={"relative flex max-h-[92vh] w-full flex-col rounded-t-2xl border border-line bg-surface shadow-xl sm:rounded-2xl " + width}
+        aria-describedby={description ? descriptionId : undefined}
+        className={"relative flex max-h-(--dialog-height) w-full flex-col rounded-t-overlay border border-line bg-surface shadow-overlay sm:rounded-overlay " + width}
       >
         <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
           <div>
             <h2 id={titleId} className="text-base font-semibold text-ink">
               {title}
             </h2>
-            {description && <p className="mt-0.5 text-sm text-ink-2">{description}</p>}
+            {description && <p id={descriptionId} className="mt-1 text-sm text-ink-2">{description}</p>}
           </div>
           <button onClick={onClose} className="rounded-md p-1 text-ink-3 hover:bg-surface-2 hover:text-ink" aria-label="Close dialog">
             <X className="size-4" />

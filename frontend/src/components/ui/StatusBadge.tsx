@@ -1,4 +1,5 @@
 import { clsx } from "clsx";
+import type { CSSProperties } from "react";
 import {
   AlertTriangle,
   CalendarOff,
@@ -34,11 +35,12 @@ export function StatusBadge({ status, className }: { status: DayStatus | null; c
   return (
     <span
       className={clsx(
-        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-surface-2 px-2 py-0.5 text-xs font-medium text-ink",
+        "status-pill inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-1 text-xs font-semibold",
         className,
       )}
+      style={{ "--pill-color": color } as CSSProperties}
     >
-      <Icon className="size-3.5" style={{ color }} aria-hidden />
+      <Icon className="size-3.5" aria-hidden />
       {STATUS_LABEL[status]}
     </span>
   );
@@ -51,7 +53,7 @@ export function ExceptionTags({ codes }: { codes: string[] }) {
       {codes.map((c) => (
         <span
           key={c}
-          className="inline-flex items-center gap-1 rounded border border-line px-1.5 py-0.5 text-[11px] font-medium text-ink-2"
+          className="inline-flex items-center gap-1 rounded border border-line px-1.5 py-0.5 text-caption font-medium text-ink-2"
         >
           <AlertTriangle className="size-3" style={{ color: "var(--serious)" }} aria-hidden />
           {exceptionLabel(c)}

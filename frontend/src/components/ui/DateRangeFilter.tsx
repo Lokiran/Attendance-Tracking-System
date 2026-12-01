@@ -31,9 +31,9 @@ export function DateRangeFilter({ start, end, onChange }: {
   const today = todayInOffice();
   const invalid = end < start;
   return (
-    <ReportingPeriod><fieldset className="flex min-w-0 flex-wrap items-center gap-2">
+    <ReportingPeriod><fieldset className="grid w-full min-w-0 grid-cols-3 items-center gap-2 sm:flex sm:w-auto sm:flex-wrap">
       <legend className="sr-only">Reporting period</legend>
-      <CalendarRange className="size-4 text-ink-3" aria-hidden />
+      <CalendarRange className="hidden size-4 text-ink-3 sm:block" aria-hidden />
       <label htmlFor={id + "p"} className="sr-only">
         Preset
       </label>
@@ -44,7 +44,7 @@ export function DateRangeFilter({ start, end, onChange }: {
           const v = e.target.value as RangePreset;
           if (v !== "custom") onChange(presetRange(v, today));
         }}
-        className="h-9 rounded-lg border border-line-strong bg-surface px-2 text-sm text-ink"
+        className="h-9 min-w-0 rounded-control border border-line-strong bg-surface px-1 text-xs text-ink sm:px-2 sm:text-sm"
       >
         {PRESETS.map((p) => (
           <option key={p.value} value={p.value}>
@@ -61,9 +61,9 @@ export function DateRangeFilter({ start, end, onChange }: {
         value={start}
         max={today}
         onChange={(e) => e.target.value && onChange({ start: e.target.value, end })}
-        className="h-9 rounded-lg border border-line-strong bg-surface px-2 text-sm text-ink"
+        className="h-9 w-full min-w-0 rounded-control border border-line-strong bg-surface px-1 text-xs text-ink sm:w-auto sm:px-2 sm:text-sm"
       />
-      <span className="text-xs text-ink-3">to</span>
+      <span className="hidden text-xs text-ink-3 sm:inline">to</span>
       <label htmlFor={id + "e"} className="sr-only">
         End date
       </label>
@@ -74,10 +74,10 @@ export function DateRangeFilter({ start, end, onChange }: {
         min={start}
         onChange={(e) => e.target.value && onChange({ start, end: e.target.value })}
         aria-invalid={invalid}
-        className="h-9 rounded-lg border border-line-strong bg-surface px-2 text-sm text-ink aria-[invalid=true]:border-critical"
+        className="h-9 w-full min-w-0 rounded-control border border-line-strong bg-surface px-1 text-xs text-ink aria-[invalid=true]:border-critical sm:w-auto sm:px-2 sm:text-sm"
       />
       {invalid && (
-        <span role="alert" className="text-xs text-critical-text">
+        <span role="alert" className="col-span-3 text-xs text-critical-text">
           End date is before start date
         </span>
       )}

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-/** Page title band in the secondary (navy) colour — part of the 30 % in the 60-30-10 system. */
+/** Page title, optional breadcrumb, and primary actions. */
 export function PageHeader({ title, description, actions, breadcrumb }: {
   title: ReactNode;
   description?: ReactNode;
@@ -8,11 +8,11 @@ export function PageHeader({ title, description, actions, breadcrumb }: {
   breadcrumb?: ReactNode;
 }) {
   return (
-    <header className="tone-secondary mb-5 flex flex-wrap items-end justify-between gap-4 rounded-xl px-5 py-5 sm:px-6">
+    <header className="flex min-w-0 flex-wrap items-end justify-between gap-4 border-b border-line pb-4 sm:pb-5">
       <div className="min-w-0">
         {breadcrumb && <nav aria-label="Breadcrumb" className="mb-1 text-xs text-ink-3">{breadcrumb}</nav>}
-        <h1 className="text-xl font-semibold tracking-tight text-ink sm:text-2xl">{title}</h1>
-        {description && <p className="mt-1 text-sm text-ink-2">{description}</p>}
+        <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{title}</h1>
+        {description && <p className="mt-2 max-w-3xl text-sm leading-relaxed text-ink-2">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>

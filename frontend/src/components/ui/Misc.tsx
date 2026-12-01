@@ -123,16 +123,27 @@ export function Tabs<T extends string>({ value, onChange, options, label }: {
   label: string;
 }) {
   return (
-    <div role="tablist" aria-label={label} className="inline-flex rounded-lg border border-line bg-surface-2 p-0.5">
+    <div role="tablist" aria-label={label} className="inline-flex rounded-control border border-line bg-surface-2 p-0.5"
+      onKeyDown={(event) => {
+        const active = options.findIndex((option) => option.value === value);
+        const next = event.key === "Home" ? 0 : event.key === "End" ? options.length - 1
+          : event.key === "ArrowRight" ? (active + 1) % options.length
+          : event.key === "ArrowLeft" ? (active + options.length - 1) % options.length : -1;
+        if (next < 0 || !options[next]) return;
+        event.preventDefault();
+        onChange(options[next].value);
+        event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+      }}>
       {options.map((o) => (
         <button
           key={o.value}
           role="tab"
           type="button"
           aria-selected={value === o.value}
+          tabIndex={value === o.value ? 0 : -1}
           onClick={() => onChange(o.value)}
           className={clsx(
-            "rounded-md px-3 py-1 text-xs font-medium transition-colors",
+            "rounded-control px-3 py-1 text-xs font-semibold transition-colors duration-(--motion-ui)",
             value === o.value ? "bg-surface text-ink shadow-sm" : "text-ink-2 hover:text-ink",
           )}
         >
@@ -155,7 +166,7 @@ export function Avatar({ name, size = "md" }: { name: string; size?: "sm" | "md"
       aria-hidden
       className={clsx(
         "inline-flex shrink-0 items-center justify-center rounded-full bg-surface-3 font-semibold text-ink-2",
-        size === "sm" ? "size-7 text-[11px]" : "size-9 text-xs",
+        size === "sm" ? "size-7 text-caption" : "size-9 text-xs",
       )}
     >
       {letters}

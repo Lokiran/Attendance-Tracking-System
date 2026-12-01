@@ -3,7 +3,7 @@ import { Search } from "lucide-react";
 import { forwardRef, useEffect, useId, useState, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 
 const control =
-  "w-full rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink placeholder:text-ink-3 disabled:opacity-60 aria-[invalid=true]:border-critical";
+  "w-full min-w-0 rounded-control border border-line-strong bg-surface px-3 text-sm text-ink placeholder:text-ink-3 hover:border-ink-3 disabled:opacity-60 aria-[invalid=true]:border-critical";
 
 export function Field({ label, error, hint, children, htmlFor, required }: {
   label: string;

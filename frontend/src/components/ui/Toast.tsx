@@ -35,12 +35,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={api}>
       {children}
-      <div className="pointer-events-none fixed bottom-4 right-4 z-[60] flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-2">
+      <div className="pointer-events-none fixed bottom-4 right-4 z-(--layer-toast) flex w-sm max-w-[calc(100vw-var(--spacing)*8)] flex-col gap-2">
         {toasts.map((t) => (
           <div
             key={t.id}
             role={t.kind === "error" ? "alert" : "status"}
-            className="pointer-events-auto flex items-start gap-3 rounded-xl border border-line bg-surface p-3 text-sm shadow-lg"
+            className="pointer-events-auto flex items-start gap-3 rounded-panel border border-line bg-surface p-4 text-sm shadow-overlay"
           >
             {t.kind === "success" ? (
               <CheckCircle2 className="mt-0.5 size-4 shrink-0" style={{ color: "var(--good)" }} aria-hidden />

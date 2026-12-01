@@ -104,7 +104,7 @@ function applyTheme(t: Theme) {
 function Sidebar({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
   const { user } = useAuth();
   const { pathname } = useLocation();
-  const [hiddenSections, setHiddenSections] = useState<string[]>([]);
+  const [sectionPreferences, setSectionPreferences] = useState<Record<string, boolean>>({});
   return (
     <nav aria-label="Main" className="flex h-full flex-col gap-4 overflow-y-auto px-3 py-4">
       <NavLink to="/" onClick={onNavigate} aria-label="Nexa Attendance home"
@@ -115,7 +115,7 @@ function Sidebar({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: (
         {!collapsed && (
           <div className="leading-tight">
             <div className="text-sm font-semibold text-on-secondary">Nexa Attendance</div>
-            <div className="text-[11px] text-on-secondary-muted">Nexa Technologies</div>
+            <div className="text-caption text-on-secondary-muted">Nexa Technologies</div>
           </div>
         )}
       </NavLink>
@@ -123,13 +123,14 @@ function Sidebar({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: (
         const items = section.items.filter((i) => !i.roles || (user && i.roles.includes(user.role)));
         if (!items.length) return null;
         const activeSection = items.some((item) => pathname === item.to || (!item.end && pathname.startsWith(item.to + "/")));
-        const expanded = collapsed || !hiddenSections.includes(section.title);
+        const defaultExpanded = section.title !== "Administration" || pathname.startsWith("/admin") || pathname.startsWith("/people/");
+        const expanded = collapsed || (sectionPreferences[section.title] ?? defaultExpanded);
         return (
           <section key={section.title} aria-label={section.title} className="border-t border-secondary-line pt-3">
             {!collapsed && (
               <button type="button" aria-expanded={expanded}
                 className={clsx("mb-1 flex w-full items-center justify-between rounded-control px-2 py-1 text-left text-xs font-semibold text-on-secondary-muted hover:bg-secondary-raised hover:text-on-secondary", activeSection && "text-on-secondary")}
-                onClick={() => setHiddenSections((sections) => expanded ? [...sections, section.title] : sections.filter((title) => title !== section.title))}>
+                onClick={() => setSectionPreferences((sections) => ({ ...sections, [section.title]: !expanded }))}>
                 {section.title}
                 {expanded ? <ChevronDown className="size-3.5" aria-hidden /> : <ChevronRight className="size-3.5" aria-hidden />}
               </button>
@@ -171,20 +172,36 @@ function ProfileMenu() {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", esc);
-    return () => {
-      document.removeEventListener("mousedown", close);
-      document.removeEventListener("keydown", esc);
-    };
+    return () => document.removeEventListener("mousedown", close);
   }, []);
+  useEffect(() => {
+    if (open) ref.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
+  }, [open]);
   if (!user) return null;
   return (
-    <div className="relative" ref={ref}>
+    <div className="relative" ref={ref} onBlur={(event) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+    }} onKeyDown={(event) => {
+      if (event.key === "Escape" && open) {
+        event.stopPropagation();
+        setOpen(false);
+        trigger.current?.focus();
+      }
+      if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      if (!open) { setOpen(true); return; }
+      const menuItems = [...(ref.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])];
+      const index = menuItems.findIndex((item) => item === document.activeElement);
+      const next = event.key === "Home" ? 0 : event.key === "End" ? menuItems.length - 1
+        : (index + menuItems.length + (event.key === "ArrowDown" ? 1 : -1)) % menuItems.length;
+      menuItems[next]?.focus();
+    }}>
       <button
+        ref={trigger}
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="menu"
@@ -195,7 +212,7 @@ function ProfileMenu() {
         <Avatar name={user.full_name} size="sm" />
         <span className="hidden text-left leading-tight sm:block">
           <span className="block text-sm font-medium text-on-secondary">{user.full_name}</span>
-          <span className="block text-[11px] text-on-secondary-muted">{ROLE_LABEL[user.role]}</span>
+          <span className="block text-caption text-on-secondary-muted">{ROLE_LABEL[user.role]}</span>
         </span>
         <ChevronDown className="hidden size-3.5 text-on-secondary-muted sm:block" aria-hidden />
       </button>
@@ -207,6 +224,7 @@ function ProfileMenu() {
           </div>
           <button
             role="menuitem"
+            tabIndex={-1}
             className="mt-1 flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-ink hover:bg-surface-2"
             onClick={() => {
               setOpen(false);
@@ -217,6 +235,7 @@ function ProfileMenu() {
           </button>
           <button
             role="menuitem"
+            tabIndex={-1}
             className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-ink hover:bg-surface-2"
             onClick={async () => {
               setOpen(false);
@@ -259,6 +278,7 @@ function ThemeToggle() {
 }
 
 export function AppLayout() {
+  const { user } = useAuth();
   const [collapsed, setCollapsed] = useState(() => readPref(
     "ats-sidebar", window.matchMedia?.("(max-width: 1279px)").matches ? "collapsed" : "open",
   ) === "collapsed");
@@ -284,8 +304,11 @@ export function AppLayout() {
   const active = items.find((item) => item.to === location.pathname)
     ?? items.find((item) => !item.end && location.pathname.startsWith(item.to + "/"));
   const isPerson = location.pathname.startsWith("/people/");
-  const section = active?.section ?? (isPerson ? "Team" : location.pathname.startsWith("/admin/") ? "Administration" : "Workspace");
+  const section = active?.section ?? (location.pathname.startsWith("/admin/") || (isPerson && user?.role === "ADMIN")
+    ? "Administration" : isPerson ? "Team" : "Workspace");
+  const sectionUrl = section === "Administration" ? "/admin" : section === "Team" ? "/team" : "/";
   const page = active?.label ?? (isPerson ? "Person attendance" : location.pathname === "/profile" ? "Profile" : "Attendance");
+  const today = todayInOffice();
 
   return (
     <div className="app-shell flex min-h-dvh">
@@ -330,19 +353,21 @@ export function AppLayout() {
             {collapsed ? <ChevronsRight className="size-4" /> : <ChevronsLeft className="size-4" />}
           </button>
           <nav aria-label="Page location" className="flex min-w-0 items-center gap-2 text-sm">
-            <span className="hidden text-on-secondary-muted lg:inline">{section}</span>
+            <NavLink to={sectionUrl} end className="hidden rounded-control text-on-secondary-muted hover:text-on-secondary lg:inline">{section}</NavLink>
             <ChevronRight className="hidden size-3.5 shrink-0 text-on-secondary-muted lg:block" aria-hidden />
             <span className="truncate font-semibold" aria-current="page">{page}</span>
           </nav>
           <div className="ml-auto flex shrink-0 items-center gap-2">
-            <span className="hidden items-center gap-2 border-r border-secondary-line pr-3 text-xs text-on-secondary-muted sm:flex">
-              <CalendarDays className="size-4" aria-hidden /> {formatDate(todayInOffice(), { weekday: "short" })}
-            </span>
+            <time dateTime={today} className="items-center gap-2 border-r border-secondary-line pr-2 text-xs whitespace-nowrap text-on-secondary-muted sm:flex sm:pr-3">
+              <CalendarDays className="hidden size-4 sm:block" aria-hidden />
+              <span className="sm:hidden">{formatDate(today, { year: undefined })}</span>
+              <span className="hidden sm:inline">{formatDate(today, { weekday: "short" })}</span>
+            </time>
             <ThemeToggle />
             <ProfileMenu />
           </div>
         </div>
-        <div ref={setPeriodTarget} className="reporting-period border-b border-line bg-surface px-3 py-2 sm:px-5" />
+        <div ref={setPeriodTarget} className="reporting-period flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-line bg-surface px-3 py-2 sm:px-5" />
         </header>
         <main id="main" className="mx-auto w-full min-w-0 max-w-(--page-max) flex-1 px-3 py-4 sm:px-5 lg:px-7 lg:py-6">
           <Suspense fallback={<PageSkeleton />}>

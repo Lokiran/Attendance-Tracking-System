@@ -9,7 +9,7 @@ const variants: Record<Variant, string> = {
   primary: "bg-brand text-on-brand hover:bg-brand-hover",
   secondary: "border border-line-strong bg-surface text-ink hover:bg-surface-2",
   ghost: "text-ink-2 hover:bg-surface-2 hover:text-ink",
-  danger: "bg-critical text-white hover:opacity-90",
+  danger: "bg-critical text-on-critical hover:opacity-90",
 };
 const sizes: Record<Size, string> = {
   sm: "h-8 px-3 text-xs gap-1.5",
@@ -27,7 +27,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 /** Button styling for elements that must be links (e.g. a full-page redirect to Microsoft sign-in). */
 export function buttonClass(variant: Variant = "primary", size: Size = "md", className?: string) {
   return clsx(
-    "inline-flex shrink-0 items-center justify-center rounded-lg font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-55",
+    "inline-flex shrink-0 items-center justify-center rounded-control font-semibold transition-colors duration-(--motion-ui) disabled:cursor-not-allowed disabled:opacity-55",
     variants[variant],
     sizes[size],
     className,

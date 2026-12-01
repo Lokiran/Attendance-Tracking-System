@@ -9,7 +9,7 @@
   --surface-2: light-dark(#f0f4fa, #19263c);
   --surface-3: light-dark(#e2eaf5, #25354d);
   --border: light-dark(#dce5f1, #2d3c55);
-  --border-strong: light-dark(#bac9db, #526480);
+  --border-strong: light-dark(#8293ac, #667d9b);
   --text: light-dark(#111d33, #f1f5fc);
   --text-2: light-dark(#384b64, #c2cee1);
   --text-3: light-dark(#52647e, #a6b5cd);
@@ -20,6 +20,8 @@
   --on-secondary: #f1f5fc;
   --on-secondary-muted: #a7b8d1;
   --on-secondary-2: #ced9e9;
+  --secondary-glass: color-mix(in srgb, var(--on-secondary) 6%, transparent);
+  --secondary-glass-line: color-mix(in srgb, var(--on-secondary) 13%, transparent);
   --secondary-soft: light-dark(#eaf0f9, #202e46);
   --brand: light-dark(#2457d6, #80b3ff);
   --brand-hover: light-dark(#1644b5, #a1c8ff);
@@ -35,6 +37,7 @@
   --overlay: color-mix(in srgb, #081225 59%, transparent);
   --band: linear-gradient(120deg, var(--secondary), var(--secondary-raised));
   --band-ring: var(--secondary-line);
+  --sign-in-feature: radial-gradient(ellipse at 90% 80%, var(--secondary-line-strong), transparent 56%), var(--band);
 
   /* Status tones are readable as text on both surfaces and status tints. */
   --st-present: light-dark(#086542, #79e3ad);
@@ -61,6 +64,9 @@
   --cal-ring: 20%;
 
   --space-unit: 0.25rem;
+  --type-micro: 0.625rem;
+  --type-caption: 0.6875rem;
+  --type-label: 0.8125rem;
   --radius-control: 0.625rem;
   --radius-panel: 1rem;
   --radius-overlay: 1.25rem;
@@ -73,6 +79,14 @@
   --layer-menu: 30;
   --layer-overlay: 40;
   --layer-toast: 50;
+  --table-height: min(66vh, 40rem);
+  --chart-table-height: 22rem;
+  --group-table-width: 45rem;
+  --dialog-height: 92dvh;
+  --department-rail: 15rem;
+  --person-inspector: 20rem;
+  --status-fill: 9%;
+  --status-border: 24%;
 }
 
 :root[data-theme="dark"] { color-scheme: dark; }
@@ -83,10 +97,15 @@
 
 @theme inline {
   --spacing: var(--space-unit);
+  --text-micro: var(--type-micro);
+  --text-caption: var(--type-caption);
+  --text-label: var(--type-label);
   --radius-control: var(--radius-control);
   --radius-panel: var(--radius-panel);
   --radius-overlay: var(--radius-overlay);
   --color-scrim: var(--overlay);
+  --color-secondary-glass: var(--secondary-glass);
+  --color-secondary-glass-line: var(--secondary-glass-line);
   --color-on-critical: var(--on-critical);
   --shadow-overlay: var(--shadow-overlay);
   --color-bg: var(--bg);
@@ -162,8 +181,35 @@ body {
   outline-color: var(--focus-on-navy);
 }
 
+.topbar-row [role="menu"] :focus-visible {
+  outline-color: var(--focus);
+}
+
 .reporting-period:empty {
   display: none;
+}
+
+.sign-in-brand {
+  background: var(--sign-in-feature);
+}
+
+.status-pill {
+  color: var(--pill-color);
+  background: color-mix(in srgb, var(--pill-color) var(--status-fill), var(--surface));
+  border-color: color-mix(in srgb, var(--pill-color) var(--status-border), var(--surface));
+}
+
+#main [id^="dash-"] {
+  scroll-margin-top: calc(var(--shell-top) + 5rem);
+}
+
+@media print {
+  :root[data-theme] { color-scheme: light; }
+  .app-sidebar, .app-topbar, .no-print, [role="dialog"], [role="menu"] { display: none !important; }
+  .app-shell { display: block !important; min-height: 0; }
+  #main { max-width: none; padding: 0; }
+  .report-section { break-inside: avoid; box-shadow: none; }
+  .data-table-scroll { max-height: none !important; overflow: visible !important; }
 }
 
 .tabular {
