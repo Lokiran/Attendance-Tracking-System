@@ -547,6 +547,7 @@ describe("navigation and guards", () => {
     mockApi({ "/auth/me": me("ADMIN", { full_name: "System Administrator", id: 1 }), ...employeeRoutes(), "/attendance/employees/1/summary": {}, "/attendance/employees/1/days": emptyPage, "/attendance/employees/1/trends": { items: [] } });
     renderApp("/");
     const nav = await screen.findAllByRole("navigation", { name: "Main" });
+    await userEvent.setup().click(within(nav[0]).getByRole("button", { name: "Administration" }));
     expect(within(nav[0]).getByRole("link", { name: "Organisation" })).toBeInTheDocument();
     expect(within(nav[0]).getByRole("link", { name: "Audit log" })).toBeInTheDocument();
   });

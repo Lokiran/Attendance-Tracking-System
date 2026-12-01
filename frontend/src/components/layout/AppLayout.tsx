@@ -369,7 +369,7 @@ export function AppLayout() {
         </div>
         <div ref={setPeriodTarget} className="reporting-period flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-line bg-surface px-3 py-2 sm:px-5" />
         </header>
-        <main id="main" className="mx-auto w-full min-w-0 max-w-(--page-max) flex-1 px-3 py-4 sm:px-5 lg:px-7 lg:py-6">
+        <main id="main" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-(--page-max) flex-1 px-3 py-4 sm:px-5 lg:px-7 lg:py-6">
           <Suspense fallback={<PageSkeleton />}>
             <ReportingPeriodTarget.Provider value={periodTarget}><Outlet /></ReportingPeriodTarget.Provider>
           </Suspense>
