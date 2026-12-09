@@ -20,8 +20,8 @@ export function HolidaysAdmin() {
   const qc = useQueryClient();
   const invalidate = useInvalidateAttendance();
   const [year, setYear] = useState(new Date().getFullYear());
-  const holidays = useQuery({ queryKey: ["holidays", "admin", year], queryFn: () => api.get<Holiday[]>("/holidays", { start: `${year}-01-01`, end: `${year}-12-31` }) });
-  const departments = useQuery({ queryKey: ["departments"], queryFn: () => api.get<Department[]>("/departments") });
+  const holidays = useQuery({ queryKey: ["holidays", "admin", year], queryFn: ({ signal }) => api.get<Holiday[]>("/holidays", { start: `${year}-01-01`, end: `${year}-12-31` }, signal) });
+  const departments = useQuery({ queryKey: ["departments"], queryFn: ({ signal }) => api.get<Department[]>("/departments", undefined, signal) });
   const [name, setName] = useState("");
   const [date, setDate] = useState("");
   const [dept, setDept] = useState("");

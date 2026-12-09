@@ -5,7 +5,7 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import { DataTable, Pagination, type Column } from "@/components/ui/DataTable";
 import { Checkbox, Select } from "@/components/ui/Fields";
 import { ExceptionTags, StatusBadge } from "@/components/ui/StatusBadge";
-import { formatDate, formatMinutes, formatTime, STATUS_LABEL } from "@/lib/format";
+import { formatAttendanceHours, formatDate, formatTime, STATUS_LABEL } from "@/lib/format";
 import { useEmployeeDays } from "@/lib/queries";
 import type { DayRecord, DayStatus } from "@/lib/types";
 
@@ -17,7 +17,7 @@ const COLUMNS: Column<DayRecord>[] = [
     key: "net",
     header: "Office hours",
     align: "right",
-    cell: (r) => (r.hours_known ? formatMinutes(r.net_minutes) : r.status === "PRESENT" ? <span className="text-xs text-ink-3">Not recorded</span> : "—"),
+    cell: (r) => formatAttendanceHours(r.status, r.hours_known ? r.net_minutes : null),
   },
   { key: "status", header: "Status", cell: (r) => <StatusBadge status={r.status} /> },
   {

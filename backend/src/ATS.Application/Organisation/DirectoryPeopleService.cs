@@ -89,6 +89,26 @@ public sealed partial class DirectoryPeopleService(IAtsDb db, IGraphDirectory gr
                                    person?.EmployeeId, photo is not null, error);
     }
 
+    /// <summary>The linked person's directory office without looking up their profile photo.</summary>
+    public async Task<(string? Location, bool Unavailable)> OfficeLocationAsync(string? oid, CancellationToken ct)
+    {
+        if (!graph.Enabled || oid is null)
+        {
+            return (null, false);
+        }
+
+        try
+        {
+            var person = await PersonAsync(oid, ct).ConfigureAwait(false);
+            return (string.IsNullOrWhiteSpace(person?.OfficeLocation) ? null : person.OfficeLocation.Trim(), false);
+        }
+        catch (DirectoryUnavailableException e)
+        {
+            LogLookupFailed(logger, e.Message);
+            return (null, true);
+        }
+    }
+
     /// <summary>The person's profile photo, or null (no account link, no photo, or Graph unavailable).</summary>
     public async Task<GraphPhoto?> PhotoAsync(int userId, CancellationToken ct = default)
     {

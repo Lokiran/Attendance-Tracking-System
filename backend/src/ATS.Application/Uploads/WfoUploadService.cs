@@ -514,6 +514,11 @@ public sealed partial class WfoUploadService(IAtsDb db, WfoService wfo, Attendan
 
         var dates = updates.Keys.Select(k => k.Item2).ToList();
         var moves = EarlierJoins(users, DatesByEmployee(updates.Keys));
+        var today = data.Today;
+        (DateOnly Start, DateOnly End)? coverage = dates.Count > 0 ? TimesheetPeriod(dates.Min(), dates.Max(), today) : null;
+        var newAbsences = coverage is { } period
+            ? await CountNewAbsencesAsync(updates.Keys, users, moves, period, today, ct).ConfigureAwait(false)
+            : null;
         return new JsonObject
         {
             ["columns"] = columns.DeepClone(),
@@ -533,6 +538,10 @@ public sealed partial class WfoUploadService(IAtsDb db, WfoService wfo, Attendan
             })]),
             ["date_from"] = dates.Count > 0 ? PyFormat.IsoDate(dates.Min()) : null,
             ["date_to"] = dates.Count > 0 ? PyFormat.IsoDate(dates.Max()) : null,
+            ["coverage_start"] = coverage is { } from ? PyFormat.IsoDate(from.Start) : null,
+            ["coverage_end"] = coverage is { } to ? PyFormat.IsoDate(to.End) : null,
+            ["coverage_as_of"] = coverage is null ? null : PyFormat.IsoDate(today),
+            ["new_absences"] = newAbsences,
             ["joining_dates_moved"] = new JsonArray([.. moves.OrderBy(x => users[x.Key].FullName.ToLowerInvariant(), StringComparer.Ordinal).Take(200)
                 .Select(x => (JsonNode)new JsonObject
                 {
@@ -540,6 +549,46 @@ public sealed partial class WfoUploadService(IAtsDb db, WfoService wfo, Attendan
                     ["from"] = PyFormat.IsoDate(users[x.Key].DateJoined), ["to"] = PyFormat.IsoDate(x.Value),
                 })]),
         };
+    }
+
+    private async Task<int?> CountNewAbsencesAsync(IEnumerable<(int, DateOnly)> keys, Dictionary<int, User> users,
+        Dictionary<int, DateOnly> moves, (DateOnly Start, DateOnly End) period, DateOnly today, CancellationToken ct)
+    {
+        var imported = keys.ToHashSet();
+        var ids = imported.Select(k => k.Item1).Distinct().ToList();
+        var end = period.End < today ? period.End : today.AddDays(-1);
+        if (end < period.Start)
+        {
+            return 0;
+        }
+        // Keep preview work bounded for unusually wide or large imports.
+        if ((long)ids.Count * (end.DayNumber - period.Start.DayNumber + 1) > 250_000)
+        {
+            return null;
+        }
+
+        var (schedules, holidays, policy) = await data.LoadRulesInputsAsync(period.Start, end, ct).ConfigureAwait(false);
+        var timesheets = await data.LoadTimesheetAsync(ids, period.Start, end, ct).ConfigureAwait(false);
+        var covered = await data.CoverageAsync(ids, ct).ConfigureAwait(false);
+        var memo = new RulesMemo();
+        var count = 0;
+        foreach (var id in ids)
+        {
+            ct.ThrowIfCancellationRequested();
+            var person = AttendanceData.EmployeeDataOf(users[id]);
+            if (moves.TryGetValue(id, out var joined))
+            {
+                person = person with { DateJoined = joined };
+            }
+
+            var alreadyCovered = AttendanceData.CoveredFn(covered.GetValueOrDefault(id) ?? Periods.Empty);
+            var records = AttendanceRules.BuildDayRecords(person, period.Start, end, today, settings.TimeZone,
+                timesheets.GetValueOrDefault(id) ?? [], schedules, holidays, policy, shared: memo);
+            count += records.Count(day => day.Status == DayStatus.Absent && day.WorkMode is null &&
+                !imported.Contains((id, day.Date)) && !alreadyCovered(day.Date));
+        }
+
+        return count;
     }
 
     // ------------------------------------------------------------------ preview / create employees / commit / discard
@@ -946,6 +995,20 @@ public sealed partial class WfoUploadService(IAtsDb db, WfoService wfo, Attendan
     public async Task<UploadOut> GetAsync(int uploadId, CancellationToken ct = default) =>
         await OutAsync(await db.AttendanceUploads.FindAsync([uploadId], ct).ConfigureAwait(false) ?? throw new NotFoundException("Upload not found"), ct)
             .ConfigureAwait(false);
+
+    public async Task<List<UploadRowProblem>> RowProblemsAsync(int uploadId, CancellationToken ct)
+    {
+        if (!await db.AttendanceUploads.AnyAsync(u => u.Id == uploadId, ct).ConfigureAwait(false))
+        {
+            throw new NotFoundException("Upload not found");
+        }
+
+        return await db.AttendanceUploadRows.AsNoTracking()
+            .Where(r => r.UploadId == uploadId && r.Error != null)
+            .OrderBy(r => r.RowNumber).ThenBy(r => r.Id)
+            .Select(r => new UploadRowProblem(r.RowNumber, r.EmployeeRef, r.Error!))
+            .ToListAsync(ct).ConfigureAwait(false);
+    }
 
     private async Task<UploadOut> OutAsync(AttendanceUpload upload, CancellationToken ct)
     {

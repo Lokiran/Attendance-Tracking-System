@@ -415,6 +415,11 @@ npm run typecheck
 npm run build
 ```
 
+The browser suite runs against the production frontend with mocked API responses. From `frontend/`, build
+with `VITE_API_BASE_URL=/api`, install Chromium with `npx playwright install chromium`, and run
+`npm run test:browser`. Azure Pipelines runs the suite and checks the initial JavaScript budget with
+`npm run check:bundle`.
+
 ## Troubleshooting
 
 | Symptom | Fix |

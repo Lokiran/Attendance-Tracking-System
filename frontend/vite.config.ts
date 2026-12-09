@@ -11,6 +11,7 @@ export default defineConfig(({ mode }) => {
   const backend = env.VITE_DEV_BACKEND_URL || "http://127.0.0.1:8001";
   return {
     plugins: [react(), tailwindcss()],
+    build: { manifest: true },
     resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
     server: {
       port: Number(env.VITE_PORT || 5173),
@@ -18,6 +19,7 @@ export default defineConfig(({ mode }) => {
       proxy: { "/api": { target: backend, changeOrigin: false } },
     },
     test: {
+      include: ["src/test/**/*.test.{ts,tsx}"],
       environment: "jsdom",
       globals: true,
       setupFiles: ["./src/test/setup.ts"],

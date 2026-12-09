@@ -43,7 +43,7 @@ function ScheduleModal({ schedule, open, onClose }: { schedule: Schedule | null;
   const toast = useToast();
   const qc = useQueryClient();
   const invalidate = useInvalidateAttendance();
-  const departments = useQuery({ queryKey: ["departments"], queryFn: () => api.get<Department[]>("/departments"), enabled: open });
+  const departments = useQuery({ queryKey: ["departments"], queryFn: ({ signal }) => api.get<Department[]>("/departments", undefined, signal), enabled: open });
   const form = useForm<Values>({ resolver: zodResolver(schema) });
   useEffect(() => {
     if (!open) return;
@@ -166,7 +166,7 @@ export function SchedulesAdmin() {
   const toast = useToast();
   const qc = useQueryClient();
   const invalidate = useInvalidateAttendance();
-  const q = useQuery({ queryKey: [...qk.admin, "schedules"], queryFn: () => api.get<Schedule[]>("/admin/schedules") });
+  const q = useQuery({ queryKey: [...qk.admin, "schedules"], queryFn: ({ signal }) => api.get<Schedule[]>("/admin/schedules", undefined, signal) });
   const [editing, setEditing] = useState<Schedule | null>(null);
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<Schedule | null>(null);

@@ -1,9 +1,32 @@
-import { AlertTriangle, Inbox } from "lucide-react";
+import { AlertTriangle, Inbox, Loader2 } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { errorMessage } from "@/lib/api";
 
 import { Button } from "./Button";
+
+export function OperationFeedback({ pending, success, error, retryLabel, onRetry }: {
+  pending?: string;
+  success?: string;
+  error?: unknown;
+  retryLabel?: string;
+  onRetry?: () => void;
+}) {
+  return (
+    <div className="min-w-0 text-xs">
+      <div role="status" aria-atomic="true" className="text-ink-2">
+        {pending && <Loader2 className="me-1 inline size-3.5 animate-spin" aria-hidden />}
+        {pending ?? success}
+      </div>
+      {error != null && !pending && (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <p role="alert" className="wrap-anywhere text-critical-text">{typeof error === "string" ? error : errorMessage(error)}</p>
+          {onRetry && <Button variant="ghost" size="sm" onClick={onRetry}>{retryLabel ?? "Try again"}</Button>}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function EmptyState({ title, description, icon, action }: {
   title: string;

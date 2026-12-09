@@ -59,6 +59,35 @@ public sealed partial class ReportService(IAtsDb db, ScopeService scope, Attenda
         return new ReportFile($"attendance_{employee.EmployeeCode}_{Iso(start)}_{Iso(end)}.csv", CsvReport.ToCsv(EmployeeHeader, rows, Zone));
     }
 
+    public async Task<ReportFile> TeamMemberAttendanceAsync(User viewer, int employeeId, DateOnly start, DateOnly end,
+                                                            bool showWeekends, bool newestFirst, string format, CancellationToken ct)
+    {
+        var employee = await scope.GetAttendanceReportEmployeeAsync(viewer, employeeId, ct).ConfigureAwait(false);
+        var (days, _) = await attendance.LogDaysAsync(employee, start, end, ct).ConfigureAwait(false);
+        string[] header = ["Date", "Day", "Status", "In", "Out", "Hours", "Note"];
+        var rows = AttendanceService.VisibleLogDays(days, showWeekends, newestFirst).Select<AttendanceLogDay, object?[]>(r =>
+        [
+            Iso(r.Date), r.Date.ToString("ddd", CultureInfo.InvariantCulture), r.Status switch
+            {
+                DayStatus.Present => "Office", DayStatus.Wfh => "WFH", DayStatus.Absent => "Absent",
+                DayStatus.Holiday => "Holiday", DayStatus.Weekend => "Weekend", DayStatus.Leave => "Leave", _ => "No data",
+            }, r.FirstIn, r.LastOut,
+            r.Minutes is { } minutes ? string.Create(CultureInfo.InvariantCulture, $"{minutes / 60}h {minutes % 60:00}m") : null,
+            r.Note,
+        ]).ToList();
+        var name = $"attendance_{employee.EmployeeCode}_{Iso(start)}_{Iso(end)}.{format}";
+        if (format == "csv")
+        {
+            return new ReportFile(name, CsvReport.ToCsv(header, rows, Zone));
+        }
+
+        using var workbook = new XLWorkbook();
+        Sheet(workbook, "Daily", header, rows);
+        using var output = new MemoryStream();
+        workbook.SaveAs(output);
+        return new ReportFile(name, output.ToArray());
+    }
+
     private async Task<List<IReadOnlyList<object?>>> SummaryRowsAsync(List<User> employees, DateOnly start, DateOnly end, CancellationToken ct)
     {
         var records = (await data.ComputeRecordsAsync(employees, start, end, ct).ConfigureAwait(false)).ByEmployee;

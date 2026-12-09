@@ -1,3 +1,4 @@
+using System.Globalization;
 using Ats.Application.Common;
 using Ats.Application.Configuration;
 using Ats.Application.Data;
@@ -28,6 +29,81 @@ public sealed class AttendanceService(IAtsDb db, AttendanceData data, WfoService
         return (AttendanceRules.Summarize(records, start, end), records);
     }
 
+    public async Task<(IReadOnlyList<AttendanceLogDay> Rows, IReadOnlyList<DayRecord> Records)> LogDaysAsync(
+        User employee, DateOnly start, DateOnly end, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(employee);
+        var records = await RecordsForAsync(employee, start, end, ct).ConfigureAwait(false);
+        var byDate = records.ToDictionary(r => r.Date);
+        var holidays = await db.Holidays.AsNoTracking()
+            .Where(h => h.HolidayDate >= start && h.HolidayDate <= end &&
+                        (h.DepartmentId == null || h.DepartmentId == employee.DepartmentId))
+            .OrderByDescending(h => h.DepartmentId != null).ThenBy(h => h.Id)
+            .Select(h => new { h.HolidayDate, h.Name }).ToListAsync(ct).ConfigureAwait(false);
+        var holidayNames = holidays.GroupBy(h => h.HolidayDate).ToDictionary(g => g.Key, g => g.First().Name);
+        var overrideNotes = await db.AttendanceDaily.AsNoTracking()
+            .Where(r => r.EmployeeId == employee.Id && r.WorkDate >= start && r.WorkDate <= end && r.OverrideNote != null)
+            .ToDictionaryAsync(r => r.WorkDate, r => r.OverrideNote, ct).ConfigureAwait(false);
+
+        var rows = new List<AttendanceLogDay>();
+        for (var index = start.DayNumber; index <= end.DayNumber; index++)
+        {
+            var date = DateOnly.FromDayNumber(index);
+            var record = byDate.GetValueOrDefault(date);
+            var holiday = record?.HolidayName ?? holidayNames.GetValueOrDefault(date);
+            var status = record?.Status ?? DayStatus.NotScheduled;
+            if (status is DayStatus.NotScheduled or DayStatus.NoTimesheet or DayStatus.Weekend)
+            {
+                status = holiday is not null ? DayStatus.Holiday
+                    : IsCalendarWeekend(date) || status == DayStatus.Weekend ? DayStatus.Weekend : DayStatus.NoTimesheet;
+            }
+
+            var notes = new List<string?> { holiday, overrideNotes.GetValueOrDefault(date) };
+            notes.AddRange((record?.Exceptions ?? []).Select(ExceptionNote));
+            var note = string.Join(" · ", notes.Where(n => !string.IsNullOrWhiteSpace(n)));
+            rows.Add(new AttendanceLogDay(date, status, LogTime(record?.FirstIn), LogTime(record?.LastOut),
+                record is { HoursKnown: true } ? record.NetMinutes : null, note.Length > 0 ? note : null,
+                record?.Exceptions.Count > 0));
+        }
+
+        return (rows, records);
+    }
+
+    /// <summary>The attendance KPIs cover the imported months that overlap the selected range.</summary>
+    public async Task<(DateOnly Start, DateOnly End)?> CoveredLogRangeAsync(DateOnly start, DateOnly end, CancellationToken ct)
+    {
+        var months = await TimesheetMonthsAsync(ct).ConfigureAwait(false);
+        var selected = months.Months.Where(month => month <= end && OfficeTime.MonthEnd(month) >= start).ToList();
+        if (selected.Count == 0)
+        {
+            return null;
+        }
+
+        var last = OfficeTime.MonthEnd(selected[^1]);
+        return (selected[0] > start ? selected[0] : start, last < end ? last : end);
+    }
+
+    public static IEnumerable<AttendanceLogDay> VisibleLogDays(IEnumerable<AttendanceLogDay> rows, bool showWeekends, bool newestFirst)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        var visible = showWeekends ? rows : rows.Where(r => !IsCalendarWeekend(r.Date) && r.Status != DayStatus.Weekend);
+        return newestFirst ? visible.Reverse() : visible;
+    }
+
+    private static bool IsCalendarWeekend(DateOnly date) => date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
+
+    private string? LogTime(DateTimeOffset? time) => time is { } value
+        ? TimeZoneInfo.ConvertTime(value, settings.TimeZone).ToString("HH:mm", CultureInfo.InvariantCulture) : null;
+
+    private static string ExceptionNote(string code) => code switch
+    {
+        Exceptions.Absent => "Not in the timesheet",
+        Exceptions.BelowMinimum => "Below minimum",
+        Exceptions.LateArrival => "Late arrival",
+        Exceptions.ShortHours => "Short hours",
+        _ => code,
+    };
+
     private async Task<List<ScheduleData>> AllSchedulesAsync(CancellationToken ct) =>
         (await db.WorkSchedules.AsNoTracking().ToListAsync(ct).ConfigureAwait(false)).Select(AttendanceData.ScheduleDataOf).ToList();
 
@@ -41,14 +117,20 @@ public sealed class AttendanceService(IAtsDb db, AttendanceData data, WfoService
         var latest = await db.AttendanceUploads.Where(u => u.CommittedAt != null).OrderByDescending(u => u.CommittedAt)
             .Select(u => u.CommittedAt).FirstOrDefaultAsync(ct).ConfigureAwait(false);
         var mine = (await data.CoverageAsync([employee.Id], ct).ConfigureAwait(false)).GetValueOrDefault(employee.Id);
+        var (months, through) = await TimesheetMonthsAsync(ct).ConfigureAwait(false);
+        return new CurrentStatusOut(now, today, settings.OfficeTimezone,
+                                    ScheduleBrief.Of(AttendanceRules.ResolveSchedule(schedules, AttendanceData.EmployeeDataOf(employee), today)),
+                                    through,
+                                    mine is { Items.Count: > 0 } ? mine.Items[^1].End : null, latest, months);
+    }
+
+    private async Task<(List<DateOnly> Months, DateOnly? Through)> TimesheetMonthsAsync(CancellationToken ct)
+    {
         var periods = await db.AttendanceUploads
             .Where(u => u.Status == UploadStatus.Committed && u.PeriodStart != null && u.PeriodEnd != null)
             .Select(u => new { Start = u.PeriodStart!.Value, End = u.PeriodEnd!.Value }).Distinct().ToListAsync(ct).ConfigureAwait(false);
-        var months = periods.SelectMany(p => WfoRules.CalendarMonths(p.Start, p.End).Select(m => m.First)).Distinct().Order().ToList();
-        return new CurrentStatusOut(now, today, settings.OfficeTimezone,
-                                    ScheduleBrief.Of(AttendanceRules.ResolveSchedule(schedules, AttendanceData.EmployeeDataOf(employee), today)),
-                                    periods.Count == 0 ? null : periods.Max(p => p.End),
-                                    mine is { Items.Count: > 0 } ? mine.Items[^1].End : null, latest, months);
+        return (periods.SelectMany(p => WfoRules.CalendarMonths(p.Start, p.End).Select(m => m.First)).Distinct().Order().ToList(),
+            periods.Count == 0 ? null : periods.Max(p => p.End));
     }
 
     /// <summary>The work schedule that applies to the employee on a day (null when nothing applies).</summary>

@@ -27,6 +27,38 @@ public sealed class AttendanceController(AttendanceService attendance, WfoServic
     [HttpGet("current")]
     public Task<CurrentStatusOut> Current(CancellationToken ct) => attendance.CurrentStatusAsync(HttpContext.Auth().User, ct);
 
+    [HttpGet("team/{employeeId}/log")]
+    [Authorize(Policy = SessionAuth.ManagerOrAdmin)]
+    public async Task<IActionResult> TeamLog(string employeeId, CancellationToken ct)
+    {
+        var query = new QueryReader(Request);
+        var (start, end) = Params.Range(query, data.Today, settings);
+        var id = query.PathInt("employee_id", employeeId);
+        var showWeekends = query.Bool("show_weekends", false);
+        var order = query.Choice("order", "asc", "asc", "desc");
+        query.ThrowIfInvalid();
+        var employee = await scope.GetAttendanceReportEmployeeAsync(HttpContext.Auth().User, id, ct).ConfigureAwait(false);
+        var (rows, records) = await attendance.LogDaysAsync(employee, start, end, ct).ConfigureAwait(false);
+        var covered = await attendance.CoveredLogRangeAsync(start, end, ct).ConfigureAwait(false);
+        var wfoSummary = covered is { } period
+            ? await wfo.RangeSummaryAsync(employee, period.Start, period.End, ct).ConfigureAwait(false) : null;
+        var summary = covered is { } span
+            ? AttendanceRules.Summarize(records.Where(r => r.Date >= span.Start && r.Date <= span.End), span.Start, span.End) : null;
+        return Ok(new
+        {
+            Member = DashboardService.Member(employee),
+            WfoDays = wfoSummary?.WfoDays,
+            WorkingDays = wfoSummary?.CalendarWorkingDays,
+            AverageNetMinutes = summary?.AverageNetMinutes,
+            PresentDays = summary?.PresentDays,
+            AbsentDays = rows.Count(r => r.Status == DayStatus.Absent),
+            WfhDays = rows.Count(r => r.Status == DayStatus.Wfh),
+            HolidayDays = rows.Count(r => r.Status == DayStatus.Holiday),
+            NoDataDays = rows.Count(r => r.Status == DayStatus.NoTimesheet),
+            Rows = AttendanceService.VisibleLogDays(rows, showWeekends, order == "desc"),
+        });
+    }
+
     [HttpGet("employees/{employeeId}/summary")]
     public async Task<SummaryOut> Summary(string employeeId, CancellationToken ct)
     {

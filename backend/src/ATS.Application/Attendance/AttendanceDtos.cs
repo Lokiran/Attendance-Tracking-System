@@ -54,6 +54,8 @@ public sealed record DayDetailOut(DayRecordOut? Record, TimesheetEntryOut? Times
 
 public sealed record DaysPage(IReadOnlyList<DayRecordOut> Items, int Total, int Page, int PageSize);
 
+public sealed record AttendanceLogDay(DateOnly Date, DayStatus Status, string? FirstIn, string? LastOut, int? Minutes, string? Note, bool HasException);
+
 /// <summary>One calendar month of a period: office (WFO) days against the days required.</summary>
 public sealed record MonthOut(string Label, DateOnly Start, DateOnly End, bool Partial, bool Covered, int WorkingDays, int OfficeDays,
                               int RequiredDays, string WfoBand, int WfhDays, int LeaveDays, int AbsentDays, double? AttendancePercentage,

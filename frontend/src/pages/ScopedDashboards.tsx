@@ -16,7 +16,7 @@ const crumb = (label: string) => (
 
 export function DepartmentDashboardPage() {
   const id = Number(useParams().id);
-  const q = useQuery({ queryKey: ["departments"], queryFn: () => api.get<Department[]>("/departments") });
+  const q = useQuery({ queryKey: ["departments"], queryFn: ({ signal }) => api.get<Department[]>("/departments", undefined, signal) });
   if (q.isError) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
   if (!q.data) return <PageSkeleton />;
   const dept = q.data.find((d) => d.id === id);
@@ -36,7 +36,7 @@ export function ManagerDashboardPage() {
   const id = Number(useParams().id);
   const q = useQuery({
     queryKey: ["team-member", id],
-    queryFn: () => api.get<TeamMember>("/team/members/" + id),
+    queryFn: ({ signal }) => api.get<TeamMember>("/team/members/" + id, undefined, signal),
     enabled: Number.isInteger(id) && id > 0,
     retry: (count, e) => !(e instanceof ApiError && e.status === 404) && count < 2,
   });

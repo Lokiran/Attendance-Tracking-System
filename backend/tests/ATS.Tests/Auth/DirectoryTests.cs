@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Ats.Application.Organisation;
 using Ats.Domain;
+using Ats.Domain.Entities;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -116,6 +117,40 @@ public sealed class DirectoryTests : IDisposable
     {
         var csrf = await _host.LoginAsync(Org.Admin);
         return await JsonAsync(await _host.PostAsync("/api/admin/directory/sync", csrf: csrf));
+    }
+
+    [Fact]
+    public async Task Workspace_exposes_only_the_signed_in_persons_office_and_request_ip()
+    {
+        const string path = "/api/me/workspace";
+        using var anonymous = await _host.Client.GetAsync(path);
+        anonymous.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        AzureOrg();
+        await SyncAsync();
+        using (var db = _host.Db())
+        {
+            db.OfficeSites.AddRange(
+                new OfficeSite { Name = "Bengaluru", Code = "BLR", Address = "Bengaluru office address", NetworkName = "Office Wi-Fi" },
+                new OfficeSite { Name = "Other office", Code = "OTHER", NetworkName = "Other Wi-Fi" });
+            await db.SaveChangesAsync();
+        }
+
+        await _host.LoginAsync(Org.Vikram);
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"{path}?employee_id={Org.Rahul.Id}");
+        request.Headers.Add("X-Forwarded-For", "192.0.2.10");
+        using var response = await _host.Client.SendAsync(request);
+        var own = await JsonAsync(response);
+        response.Headers.CacheControl!.NoStore.Should().BeTrue();
+        own.GetProperty("office_location").GetString().Should().Be("Bengaluru");
+        own.GetProperty("office").GetProperty("network_name").GetString().Should().Be("Office Wi-Fi");
+        own.GetProperty("ip_address").GetString().Should().NotBe("192.0.2.10");
+
+        await _host.LoginAsync(Org.Rahul);
+        using var employeeResponse = await _host.Client.GetAsync($"{path}?employee_id={Org.Vikram.Id}");
+        var employee = await JsonAsync(employeeResponse);
+        employee.GetProperty("office").ValueKind.Should().Be(JsonValueKind.Null);
+        using var admin = await _host.Client.GetAsync("/api/admin/sites");
+        admin.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]

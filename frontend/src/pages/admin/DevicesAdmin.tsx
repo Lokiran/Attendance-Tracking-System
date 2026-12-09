@@ -67,7 +67,7 @@ function OfficeForm({ site, open, onClose }: { site: OfficeSite | null; open: bo
 }
 
 function OfficesCard() {
-  const sites = useQuery({ queryKey: ["devices", "sites"], queryFn: () => api.get<OfficeSite[]>("/admin/sites") });
+  const sites = useQuery({ queryKey: ["devices", "sites"], queryFn: ({ signal }) => api.get<OfficeSite[]>("/admin/sites", undefined, signal) });
   const [editing, setEditing] = useState<OfficeSite | null>(null);
   const [open, setOpen] = useState(false);
   const columns: Column<OfficeSite>[] = [
@@ -227,7 +227,7 @@ function DevicesCard() {
     page, page_size: PAGE_SIZE, search: query || undefined, active: !retired,
     assigned: filter === "unassigned" ? false : undefined, has_mac: filter === "nomac" ? false : undefined,
   };
-  const list = useQuery({ queryKey: ["devices", "list", params], queryFn: () => api.get<Page<Device>>("/admin/devices", params), placeholderData: (p) => p });
+  const list = useQuery({ queryKey: ["devices", "list", params], queryFn: ({ signal }) => api.get<Page<Device>>("/admin/devices", params, signal), placeholderData: (p) => p });
   const columns: Column<Device>[] = [
     { key: "serial", header: "Serial number", sortValue: (d) => d.serial_number, cell: (d) => <span className="font-medium text-ink">{d.serial_number ?? "—"}{d.asset_tag && <span className="block text-xs font-normal text-ink-3">{d.asset_tag}</span>}</span> },
     { key: "owner", header: "Belongs to", sortValue: (d) => d.user?.full_name, cell: (d) => (d.user ? <span>{d.user.full_name}<span className="block text-xs text-ink-3">{d.user.employee_code}</span></span> : <span className="text-ink-3">Unassigned</span>) },
@@ -268,7 +268,7 @@ function DevicesCard() {
 }
 
 export function DevicesAdmin() {
-  const summary = useQuery({ queryKey: ["devices", "summary"], queryFn: () => api.get<RegisterSummary>("/admin/devices/summary") });
+  const summary = useQuery({ queryKey: ["devices", "summary"], queryFn: ({ signal }) => api.get<RegisterSummary>("/admin/devices/summary", undefined, signal) });
   const s = summary.data;
   return (
     <div className="space-y-5">

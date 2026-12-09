@@ -19,6 +19,8 @@ public sealed record UploadOut(int Id, string Filename, string Status, int FileS
     }
 }
 
+public sealed record UploadRowProblem(int Row, string? Employee, string Error);
+
 public sealed class CommitRequest
 {
     /// <summary>Replace days an admin overrode (they are skipped otherwise).</summary>

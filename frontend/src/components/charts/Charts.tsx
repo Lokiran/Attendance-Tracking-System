@@ -16,7 +16,7 @@ import {
   YAxis,
 } from "recharts";
 
-import { clockTime, formatDate, formatMinutes, minutesOfDay, signedMinutes, STATUS_LABEL } from "@/lib/format";
+import { clockTime, formatAttendanceHours, formatDate, formatMinutes, minutesOfDay, signedMinutes, STATUS_LABEL } from "@/lib/format";
 import type { DayRecord, DayStatus, MonthSummary, TrendBucket, WfoBand } from "@/lib/types";
 
 import { STATUS_META } from "../ui/StatusBadge";
@@ -55,6 +55,49 @@ const shortDate = (d: string) => formatDate(d, { year: undefined });
 
 const BAND_COLOR: Record<WfoBand, string> = { MET: "var(--good)", NEAR: "var(--warning)", BELOW: "var(--critical)" };
 const BAND_TEXT: Record<WfoBand, string> = { MET: "On target", NEAR: "Close", BELOW: "Below target" };
+
+export function MonthlyAttendanceLine({ months, metric, referenceHours, selected, onSelect }: {
+  months: MonthSummary[];
+  selected: string;
+  onSelect: (month: MonthSummary) => void;
+} & ({ metric: "days"; referenceHours?: never } | { metric: "hours"; referenceHours: number })) {
+  const isHours = metric === "hours";
+  const label = isHours ? "Average office hours" : "WFO days";
+  const color = isHours ? "var(--series-3)" : "var(--series-1)";
+  const data = months.map((month) => ({
+    ...month,
+    value: !month.covered ? null : isHours ? (month.average_net_minutes === null ? null : month.average_net_minutes / 60) : month.office_days,
+    target: !isHours && month.covered ? month.required_days : null,
+  }));
+  const max = Math.max(referenceHours ?? 0, ...data.map((point) => Math.max(point.value ?? 0, point.target ?? 0)));
+  return (
+    <ResponsiveContainer>
+      <LineChart data={data} margin={{ top: 9, right: 12, bottom: 0, left: 0 }} onClick={(state) => {
+        const month = typeof state.activeLabel === "string" ? data.find((point) => point.label === state.activeLabel) : undefined;
+        if (month?.covered) onSelect(month);
+      }}>
+        {grid}
+        <XAxis dataKey="label" {...axis} minTickGap={12} tickFormatter={(month: string) => month.split(" ")[0]} />
+        <YAxis {...axis} width={32} allowDecimals={false} domain={[0, Math.ceil((max + 1) / 4) * 4]}
+          tickFormatter={(value: number) => isHours ? `${value}h` : String(value)} />
+        <Tooltip content={<Tip rows={(items) => {
+          const month = items[0].payload as MonthSummary;
+          return isHours ? [{ label, color, value: formatMinutes(month.average_net_minutes) }] : [
+            { label, color, value: `${month.office_days} / ${month.required_days} days` },
+            { label: "Status", color: BAND_COLOR[month.wfo_band], value: BAND_TEXT[month.wfo_band] },
+          ];
+        }} />} />
+        {isHours ? <ReferenceLine y={referenceHours} stroke="var(--text-3)" strokeDasharray="4 4" /> : (
+          <Line name="Required days" dataKey="target" stroke="var(--text-3)" strokeDasharray="4 4"
+            dot={{ r: 2 }} isAnimationActive={false} connectNulls={false} />
+        )}
+        {data.some((point) => point.label === selected) && <ReferenceLine x={selected} stroke="var(--border-strong)" />}
+        <Line name={label} dataKey="value" stroke={color} strokeWidth={2} dot={{ r: 3, fill: color }}
+          activeDot={{ r: 6, cursor: "pointer" }} isAnimationActive={false} connectNulls={false} />
+      </LineChart>
+    </ResponsiveContainer>
+  );
+}
 
 /** Office (WFO) days per month, each bar in its status colour, with the days required as a dashed line.
  *  Months without a timesheet for this person show no bar. */
@@ -109,16 +152,17 @@ export function OfficeDaysByMonthChart({ months, onSelect }: { months: MonthSumm
 /** Net hours per day (single series) with the required hours as a dashed reference. */
 export function DailyHoursChart({ days, onSelectDay, averageMinutes }: { days: DayRecord[]; onSelectDay?: (date: string) => void; averageMinutes?: number | null }) {
   // Working days (and any day with hours): weekends without hours would only add empty slots.
-  const data = days.filter((d) => d.scheduled_workday || d.net_minutes > 0).map((d) => ({ ...d, hours: +(d.net_minutes / 60).toFixed(2) }));
+  const data = days.filter((d) => d.scheduled_workday || d.hours_known)
+    .map((d) => ({ ...d, hours: d.hours_known ? d.net_minutes / 60 : null }));
   const required = Math.max(0, ...days.map((d) => d.required_minutes)) / 60;
-  const avg = averageMinutes ? averageMinutes / 60 : null;
+  const avg = averageMinutes == null ? null : averageMinutes / 60;
   return (
     <ResponsiveContainer>
       <BarChart data={data} margin={{ top: 12, right: 20, bottom: 8, left: 4 }}>
         {grid}
         <XAxis dataKey="date" tickFormatter={shortDate} {...axis} interval="preserveStartEnd" minTickGap={12} tickMargin={8} />
         <YAxis {...axis} unit="h" width={38} allowDecimals={false} />
-        <Tooltip
+        <Tooltip filterNull={false}
           cursor={cursor}
           content={
             <Tip
@@ -126,7 +170,7 @@ export function DailyHoursChart({ days, onSelectDay, averageMinutes }: { days: D
               rows={(p) => {
                 const d = p[0].payload as DayRecord;
                 return [
-                  { label: "Net time", value: formatMinutes(d.net_minutes), color: "var(--series-1)" },
+                  { label: "Net time", value: formatAttendanceHours(d.status, d.hours_known ? d.net_minutes : null), color: "var(--series-1)" },
                   { label: "Required", value: formatMinutes(d.required_minutes) },
                   { label: "Status", value: STATUS_LABEL[d.status] },
                 ];
@@ -146,6 +190,7 @@ export function DailyHoursChart({ days, onSelectDay, averageMinutes }: { days: D
           fill="var(--series-1)"
           radius={[4, 4, 0, 0]}
           maxBarSize={22}
+          minPointSize={(value) => value === 0 ? 3 : 0}
           cursor={onSelectDay ? "pointer" : undefined}
           onClick={(d: any) => onSelectDay?.(d?.payload?.date ?? d?.date)}
         />

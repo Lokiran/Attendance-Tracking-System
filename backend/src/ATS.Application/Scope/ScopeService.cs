@@ -69,6 +69,20 @@ public sealed class ScopeService(IAtsDb db)
         return employee;
     }
 
+    /// <summary>Person attendance is available to administrators and the employee's reporting chain.</summary>
+    public async Task<User> GetAttendanceReportEmployeeAsync(User viewer, int employeeId, CancellationToken ct = default)
+    {
+        if (viewer.Role != Role.Admin && (viewer.Role != Role.Manager || viewer.Id == employeeId ||
+            !await CanViewEmployeeAsync(viewer, employeeId, ct).ConfigureAwait(false)))
+        {
+            throw new ForbiddenException("This person is outside your reporting scope");
+        }
+
+        return await db.Users.Include(u => u.Department).Include(u => u.Manager)
+            .FirstOrDefaultAsync(u => u.Id == employeeId, ct).ConfigureAwait(false)
+            ?? throw new NotFoundException("Employee not found");
+    }
+
     /// <summary>
     /// Employees the viewer may report on, optionally narrowed to a manager's subtree or a department, a name or
     /// employee-ID search and a maximum number of results (search-as-you-type pickers). Ordered by name, then id.

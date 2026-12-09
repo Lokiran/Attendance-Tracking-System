@@ -50,7 +50,7 @@ function SignInBrand() {
         <CalendarCheck className="size-5" aria-hidden />
       </span>
       <div>
-        <p className="font-semibold tracking-tight">Nexa Attendance</p>
+        <p className="font-semibold tracking-tight">Nexa Pulse</p>
         <p className="text-xs text-ink-3">Nexa Technologies</p>
       </div>
     </div>
@@ -106,7 +106,7 @@ export function LoginPage() {
   const [devBusy, setDevBusy] = useState(false);
   const providers = useQuery({
     queryKey: ["auth-providers"],
-    queryFn: () => api.get<AuthProviders>("/auth/providers"),
+    queryFn: ({ signal }) => api.get<AuthProviders>("/auth/providers", undefined, signal),
     staleTime: Infinity,
     retry: false,
   });

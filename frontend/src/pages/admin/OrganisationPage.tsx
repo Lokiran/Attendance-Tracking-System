@@ -199,7 +199,7 @@ function Detail({ label, icon, children }: { label: string; icon?: React.ReactNo
 }
 
 function PersonPanel({ id, onSelect, onClose }: { id: number; onSelect: (id: number) => void; onClose: () => void }) {
-  const q = useQuery({ queryKey: ["admin", "person", id], queryFn: () => api.get<PersonDetail>(`/org/people/${id}`) });
+  const q = useQuery({ queryKey: ["admin", "person", id], queryFn: ({ signal }) => api.get<PersonDetail>(`/org/people/${id}`, undefined, signal) });
   const p = q.data;
   return (
     <Card className="p-4" aria-live="polite">
@@ -310,8 +310,8 @@ function SyncReport({ result, onClose }: { result: DirectorySyncResult; onClose:
 export function OrganisationPage() {
   const toast = useToast();
   const qc = useQueryClient();
-  const data = useQuery({ queryKey: ["admin", "hierarchy"], queryFn: () => api.get<HierarchyOut>("/org/hierarchy") });
-  const status = useQuery({ queryKey: ["admin", "directory"], queryFn: () => api.get<DirectoryStatus>("/admin/directory/status") });
+  const data = useQuery({ queryKey: ["admin", "hierarchy"], queryFn: ({ signal }) => api.get<HierarchyOut>("/org/hierarchy", undefined, signal) });
+  const status = useQuery({ queryKey: ["admin", "directory"], queryFn: ({ signal }) => api.get<DirectoryStatus>("/admin/directory/status", undefined, signal) });
   const [dept, setDept] = useState<DeptKey>(ALL);
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<number | null>(null);

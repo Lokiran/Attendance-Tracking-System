@@ -133,6 +133,20 @@ jobs:
       - bash: npx vite build
         displayName: Production build
         workingDirectory: frontend
+        env:
+          VITE_API_BASE_URL: /api
+
+      - bash: npm run check:bundle
+        displayName: Check initial JavaScript budget
+        workingDirectory: frontend
+
+      - bash: npx playwright install --with-deps chromium
+        displayName: Install Chromium for browser tests
+        workingDirectory: frontend
+
+      - bash: npm run test:browser
+        displayName: Browser tests
+        workingDirectory: frontend
 
       - task: PublishTestResults@2
         displayName: Publish frontend test results

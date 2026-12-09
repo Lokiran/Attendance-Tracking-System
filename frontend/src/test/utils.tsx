@@ -28,7 +28,7 @@ export function mockApi(routes: Record<string, Handler>) {
     if (handler === undefined) {
       return new Response(JSON.stringify({ error: { code: "not_found", message: "Not mocked: " + method + " " + path } }), { status: 404 });
     }
-    const value = typeof handler === "function" ? (handler as (u: URL, i: RequestInit) => unknown)(url, init) : handler;
+    const value = typeof handler === "function" ? await (handler as (u: URL, i: RequestInit) => unknown)(url, init) : handler;
     if (value instanceof Response) return value;
     return new Response(JSON.stringify(value), { status: 200, headers: { "Content-Type": "application/json" } });
   });

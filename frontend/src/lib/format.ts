@@ -69,13 +69,15 @@ export function formatDateTime(iso: string | null | undefined): string {
 export function formatDate(d: string | null | undefined, opts: Intl.DateTimeFormatOptions = {}): string {
   if (!d) return "—";
   const [y, m, day] = d.split("-").map(Number);
+  const date = new Date(0);
+  date.setUTCFullYear(y, m - 1, day);
   return new Intl.DateTimeFormat("en-IN", {
     timeZone: "UTC",
     day: "2-digit",
     month: "short",
     year: "numeric",
     ...opts,
-  }).format(new Date(Date.UTC(y, m - 1, day)));
+  }).format(date);
 }
 
 /** 485 -> "8h 05m" */
@@ -86,6 +88,12 @@ export function formatMinutes(min: number | null | undefined): string {
   const h = Math.floor(abs / 60);
   const m = abs % 60;
   return `${sign}${h}h ${String(m).padStart(2, "0")}m`;
+}
+
+export function formatAttendanceHours(status: DayStatus | null, minutes: number | null | undefined): string {
+  if (status === "NO_TIMESHEET") return "No timesheet";
+  if (minutes != null) return formatMinutes(minutes);
+  return status === "PRESENT" ? "Not recorded" : "—";
 }
 
 export function hours(min: number | null | undefined, digits = 1): number | null {

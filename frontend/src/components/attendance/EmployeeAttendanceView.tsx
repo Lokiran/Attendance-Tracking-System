@@ -28,12 +28,11 @@ function coveredSpan(months: MonthSummary[]): MonthSummary[] {
 const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 const TARGET_ID: Record<OverviewTarget, string> = { wfo: "dash-weeks", hours: "dash-daily", days: "dash-history" };
 
-/** Summary cards, calendar, insights and history for one employee — used for "me" and for drill-down. Everything
- *  comes from the timesheets the Admin imports. The KPI panels open their detail; the day counts filter the history. */
-export function EmployeeAttendanceView({ employeeId, header }: { employeeId: number; header?: React.ReactNode }) {
+/** Personal attendance, with KPI links to daily detail and date navigation shared by the calendar and trends. */
+export function EmployeeAttendanceView({ employeeId }: { employeeId: number }) {
   const { start: selectedStart, end: selectedEnd, valid, setRange, get, set } = useRangeParams();
   const today = todayInOffice();
-  const [month, setMonth] = useState(selectedEnd);
+  const month = selectedEnd;
   const currentStatus = useCurrentStatus();
   const through = currentStatus.data?.timesheet_through;
   const uploadedMonths = currentStatus.data?.timesheet_months;
@@ -60,11 +59,11 @@ export function EmployeeAttendanceView({ employeeId, header }: { employeeId: num
   // The last twelve months up to the latest timesheet month: office days against the requirement.
   const latest = through ?? defaultMonthDate(today);
   const history = useEmployeeMonths(employeeId, addMonths(latest, -11), minDate(endOfMonth(latest), today));
-  const months = coveredSpan(history.data ?? []).filter((entry) => !holidaysOnly(entry.start));
-  const s = summary.data;
-  const items = days.data?.items ?? [];
+  const months = coveredSpan((history.data ?? []).map((entry) => holidaysOnly(entry.start) ? { ...entry, covered: false } : entry));
+  const s = summary.isPlaceholderData ? undefined : summary.data;
+  const items = days.isPlaceholderData ? [] : days.data?.items ?? [];
   // Without any recorded hours in the period, the hours chart would be empty: week by week goes beside the calendar.
-  const hasHours = items.some((d) => d.hours_known && d.net_minutes > 0);
+  const hasHours = items.some((d) => d.hours_known);
   // The shift (and late-arrival grace) comes with any day's detail: take it from the first day with times.
   const sample = items.find((d) => d.first_in)?.date ?? null;
   const sampleDetail = useDayDetail(hasHours ? employeeId : undefined, sample);
@@ -89,7 +88,7 @@ export function EmployeeAttendanceView({ employeeId, header }: { employeeId: num
     setFilter({ status: f.status ?? "", exceptions: !!f.exceptions });
     if (f.status || f.exceptions) open("days");
   };
-  const calendar = <AttendanceCalendar employeeId={employeeId} month={month} onMonthChange={setMonth} onSelectDay={openDay} holidaysOnly={holidaysOnly(month)} />;
+  const selectMonth = (date: string) => setRange({ start: startOfMonth(date), end: endOfMonth(date) });
 
   const weeks = (
     <WeekByWeek
@@ -106,9 +105,8 @@ export function EmployeeAttendanceView({ employeeId, header }: { employeeId: num
 
   return (
     <div className="min-w-0 space-y-4 sm:space-y-5">
-      {header}
-      <DateRangeFilter start={selectedStart} end={selectedEnd} onChange={(range) => { setRange(range); setMonth(range.end); }} />
-      {!awaitingTimesheet && (
+      <DateRangeFilter start={selectedStart} end={selectedEnd} onChange={setRange} />
+      {attendanceId !== undefined && (
         <ReportingPeriod><div className="no-print ml-auto"><ExportMenu
           params={{ employee_id: employeeId, start, end }}
           options={[
@@ -120,22 +118,24 @@ export function EmployeeAttendanceView({ employeeId, header }: { employeeId: num
       )}
 
       {awaitingTimesheet ? (
-        <>
-          <EmptyState title="Attendance timesheet pending" description="Attendance will appear after this period’s timesheet is imported." />
-          {calendar}
-        </>
+        <EmptyState title="Attendance timesheet pending" description="Attendance will appear after this period’s timesheet is imported." />
+      ) : valid && (summary.isError ? (
+        <ErrorState error={summary.error} onRetry={() => summary.refetch()} />
       ) : (
-        <>
-          {summary.isError ? (
-            <ErrorState error={summary.error} onRetry={() => summary.refetch()} />
-          ) : (
-            <AttendanceOverview s={s} onOpen={open} active={focus} onFilter={applyFilter} filter={filter} />
-          )}
+        <AttendanceOverview s={s} onOpen={open} active={focus} onFilter={applyFilter} filter={filter} />
+      ))}
 
-          <div className="grid min-w-0 gap-4 xl:grid-cols-12">
-            <div className="flex min-w-0 flex-col xl:col-span-6">{calendar}</div>
-            <div className="flex min-w-0 flex-col xl:col-span-6">
-              {hasHours || !s?.wfo ? (
+      <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <AttendanceCalendar employeeId={employeeId} month={month} onMonthChange={selectMonth} onSelectDay={openDay} attendancePending={holidaysOnly(month)} />
+        <MonthByMonth months={months} loading={history.isLoading} error={history.error} onRetry={() => history.refetch()}
+          onSelect={(entry) => selectMonth(entry.start)} month={month} />
+      </div>
+
+      {attendanceId !== undefined && (
+        <>
+          <Disclosure title="Daily hours and weekly progress" initiallyOpen={false}>
+            <div className="grid min-w-0 gap-4 xl:grid-cols-2">
+              {(hasHours || days.isLoading || days.isError) && (
                 <DailyCard
                   days={items}
                   loading={days.isLoading}
@@ -151,27 +151,12 @@ export function EmployeeAttendanceView({ employeeId, header }: { employeeId: num
                   end={end}
                   highlight={focus === "hours"}
                 />
-              ) : (
-                weeks
               )}
-            </div>
-          </div>
-
-          <Disclosure title="Attendance trends">
-            <div className={hasHours || !s?.wfo ? "grid min-w-0 gap-4 xl:grid-cols-2" : "grid min-w-0 gap-4"}>
-              {(hasHours || !s?.wfo) && weeks}
-              <MonthByMonth
-                months={months}
-                loading={history.isLoading}
-                error={history.error}
-                onRetry={() => history.refetch()}
-                onSelect={(m) => { setRange({ start: m.start, end: m.end }); setMonth(m.end); }}
-                current={{ start, end }}
-              />
+              <div className={hasHours || days.isLoading || days.isError ? undefined : "xl:col-span-2"}>{weeks}</div>
             </div>
           </Disclosure>
 
-          <Disclosure title="Attendance records">
+          <Disclosure title="Attendance records" initiallyOpen={false}>
             <AttendanceHistoryTable
               id="dash-history"
               className={focus === "days" ? "ring-2 ring-brand" : undefined}

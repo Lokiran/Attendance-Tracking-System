@@ -302,12 +302,12 @@ export function OverrideDialog({ employeeId, employeeName, day, onClose }: {
   const url = day ? `/admin/attendance/${employeeId}/${day.date}/work-mode` : "";
   const save = useMutation({
     mutationFn: () => api.put(url, { work_mode: mode, note: note.trim() || null }),
-    onSuccess: () => { toast.success("Work mode overridden"); invalidate(); onClose(); },
+    onSuccess: () => { toast.success("Work mode overridden"); if (day) void invalidate({ employeeId, start: day.date, end: day.date }); onClose(); },
     onError: (e) => toast.error(e),
   });
   const clear = useMutation({
     mutationFn: () => api.del(url),
-    onSuccess: () => { toast.success("Override removed"); invalidate(); onClose(); },
+    onSuccess: () => { toast.success("Override removed"); if (day) void invalidate({ employeeId, start: day.date, end: day.date }); onClose(); },
     onError: (e) => toast.error(e),
   });
   return (

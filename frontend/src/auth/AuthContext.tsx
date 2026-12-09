@@ -1,5 +1,5 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { api, ApiError, setCsrfToken } from "@/lib/api";
 import { setLatestTimesheetDate } from "@/lib/dates";
@@ -39,15 +39,26 @@ function apply(me: MeResponse) {
   setLatestTimesheetDate(me.latest_timesheet_date);
 }
 
+const protectedQueries = { predicate: ({ queryKey }: { queryKey: readonly unknown[] }) => queryKey[0] !== "me" };
+
+function clearProtectedQueries(client: QueryClient) {
+  void client.cancelQueries(protectedQueries, { silent: true });
+  client.removeQueries(protectedQueries);
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
   const [notice, setNotice] = useState<string | null>(null);
 
   const me = useQuery({
     queryKey: qk.me,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       try {
-        const data = await api.get<MeResponse>("/auth/me");
+        const data = await api.get<MeResponse>("/auth/me", undefined, signal);
+        signal.throwIfAborted();
+        const previous = qc.getQueryData<MeResponse | null>(qk.me);
+        if (previous && (previous.user.id !== data.user.id || previous.user.role !== data.user.role ||
+          previous.has_reports !== data.has_reports)) clearProtectedQueries(qc);
         apply(data);
         return data;
       } catch (e) {
@@ -61,17 +72,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     retry: false,
   });
 
-  const lastUserId = useRef<number | null | undefined>(undefined);
-  useEffect(() => {
-    const id = me.data === undefined ? undefined : (me.data?.user.id ?? null);
-    if (id === undefined) return;
-    if (lastUserId.current !== undefined && lastUserId.current !== id) {
-      // Identity changed underneath this tab (focus re-check): drop data fetched as the old user.
-      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" });
-    }
-    lastUserId.current = id;
-  }, [me.data, qc]);
-
   useEffect(() => {
     // Another tab signed in as someone else (or signed out): reload so this tab never shows one
     // user's screen while sending another user's cookie.
@@ -79,7 +79,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (ev.key !== AUTH_EVENT_KEY || !ev.newValue) return;
       const current = (qc.getQueryData(qk.me) as MeResponse | null | undefined)?.user.id ?? null;
       const next = (JSON.parse(ev.newValue) as { userId: number | null }).userId;
-      if (next !== current) window.location.reload();
+      if (next !== current) {
+        clearProtectedQueries(qc);
+        window.location.reload();
+      }
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
@@ -91,8 +94,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (qc.getQueryData(qk.me)) {
         setNotice(err?.message ?? "Your session has ended. Please sign in again.");
         setCsrfToken(null);
+        void qc.cancelQueries({ queryKey: qk.me, exact: true });
         qc.setQueryData(qk.me, null);
-        qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" });
+        clearProtectedQueries(qc);
       }
     };
     window.addEventListener("ats:unauthorized", onUnauthorized);
@@ -103,7 +107,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     (data: MeResponse) => {
       apply(data);
       setNotice(null);
-      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" });
+      void qc.cancelQueries({ queryKey: qk.me, exact: true });
+      clearProtectedQueries(qc);
       qc.setQueryData(qk.me, data);
       broadcastAuth(data.user.id);
       return data.user;
@@ -120,12 +125,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const logout = useCallback(async () => {
+    void qc.cancelQueries({ queryKey: qk.me, exact: true });
+    void qc.cancelQueries(protectedQueries, { revert: true });
     try {
       await api.post("/auth/logout");
     } finally {
       setCsrfToken(null);
       qc.setQueryData(qk.me, null);
-      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" });
+      clearProtectedQueries(qc);
       broadcastAuth(null);
     }
   }, [qc]);
@@ -162,7 +169,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     );
   }
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={value}>
+    <Fragment key={`${value.user?.id}:${value.user?.role}:${value.hasReports}`}>{children}</Fragment>
+  </AuthContext.Provider>;
 }
 
 export function useAuth(): AuthState {

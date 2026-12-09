@@ -33,7 +33,7 @@ import {
 import { api, ApiError } from "@/lib/api";
 import { defaultMonthDate } from "@/lib/dates";
 import { formatPercent } from "@/lib/format";
-import { useMemberWfo, useMyWfo, useOrgWfo, useTeamWfo } from "@/lib/queries";
+import { useMemberWfo, useOrgWfo, useTeamWfo } from "@/lib/queries";
 import type { Department, EmployeeWfo, WfoDay, WfoRow, WfoTotals } from "@/lib/types";
 
 function useMonth(): [string, (m: string) => void] {
@@ -66,18 +66,6 @@ function EmployeeWfoView({ data, loading, onSelectDay }: { data?: EmployeeWfo; l
           </Card>
         </div>
       </div>
-    </div>
-  );
-}
-
-export function MyWfoPage() {
-  const [month, setMonth] = useMonth();
-  const q = useMyWfo(month);
-  return (
-    <div className="space-y-5">
-      <PageHeader title="Office days" description="Your work-from-office days, weekly progress and compliance with the office policy."
-        actions={<MonthPicker value={month} onChange={setMonth} />} />
-      {q.isError ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : <EmployeeWfoView data={q.data} loading={q.isLoading} />}
     </div>
   );
 }
@@ -245,8 +233,8 @@ export function OrgWfoPage() {
   const departmentId = params.get("department_id") ?? "";
   const setFilter = (key: string, v: string) => setParams((p) => { if (v) p.set(key, v); else p.delete(key); return p; }, { replace: true });
   const q = useOrgWfo({ month, manager_id: managerId, department_id: departmentId });
-  const managers = useQuery({ queryKey: ["admin", "managers"], queryFn: () => api.get<{ id: number; full_name: string }[]>("/managers") });
-  const departments = useQuery({ queryKey: ["departments"], queryFn: () => api.get<Department[]>("/departments") });
+  const managers = useQuery({ queryKey: ["admin", "managers"], queryFn: ({ signal }) => api.get<{ id: number; full_name: string }[]>("/managers", undefined, signal) });
+  const departments = useQuery({ queryKey: ["departments"], queryFn: ({ signal }) => api.get<Department[]>("/departments", undefined, signal) });
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [onlyBad, setOnlyBad] = useState(false);
   const link = (r: WfoRow) => `/admin/wfo/${r.employee.id}?month=${month}`;

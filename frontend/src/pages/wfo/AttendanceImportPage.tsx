@@ -6,18 +6,20 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { Checkbox, Select } from "@/components/ui/Fields";
+import { ExportButton } from "@/components/ui/Misc";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { EmptyState } from "@/components/ui/States";
+import { EmptyState, OperationFeedback } from "@/components/ui/States";
 import { CardGrid, SummaryCard } from "@/components/ui/SummaryCard";
 import { useToast } from "@/components/ui/Toast";
 import { MODE_META } from "@/components/wfo/WfoParts";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { useInvalidateAttendance } from "@/lib/queries";
 import type { AttendanceUpload, NameMatch, NameMismatch, UnknownEmployee, UploadConflict, WorkMode } from "@/lib/types";
 
 const KEY = ["admin", "attendance-uploads"];
 const UNKNOWN = "unknown employee ";
+const outcomeUnknown = (error: unknown) => error instanceof ApiError && (error.status === 0 || error.status === 409 || error.status >= 500);
 
 /** How to read the file again: another sheet, or a presence list as WFH instead of office. */
 export interface ReadOptions { sheet?: string; presence_mode?: "OFFICE" | "WFH" }
@@ -43,18 +45,31 @@ function Preview({ upload, onDone, onReread, rereading }: {
   const otherErrors = s.unknown_employees ? s.errors.filter((e) => !e.error.startsWith(UNKNOWN)) : s.errors;
   const commit = useMutation({
     mutationFn: () => api.post<AttendanceUpload>(`/admin/attendance-uploads/${upload.id}/commit`, { overwrite_overrides: overwrite }),
-    onSuccess: (u) => { toast.success(`Imported ${u.commit_summary?.applied_days ?? 0} day(s)`); invalidate(); onDone(u); },
-    onError: (e) => toast.error(e),
+    onSuccess: (u) => {
+      toast.success(`Imported ${u.commit_summary?.applied_days ?? 0} day(s)`);
+      void invalidate(u.period_start && u.period_end ? { start: u.period_start, end: u.period_end } : undefined);
+      onDone(u);
+    },
   });
   const discard = useMutation({
     mutationFn: () => api.post<AttendanceUpload>(`/admin/attendance-uploads/${upload.id}/discard`),
     onSuccess: (u) => { toast.success("Upload discarded"); onDone(u); },
-    onError: (e) => toast.error(e),
   });
   const addPeople = useMutation({
     mutationFn: () => api.post<AttendanceUpload>(`/admin/attendance-uploads/${upload.id}/create-employees`, {}),
     onSuccess: (u) => { toast.success(`Added ${addable.length} employee(s); the file was checked again`); invalidate(); onDone(u); },
-    onError: (e) => toast.error(e),
+  });
+  const statusCheck = useMutation({
+    mutationFn: () => api.get<AttendanceUpload>(`/admin/attendance-uploads/${upload.id}`),
+    onSuccess: (result) => {
+      if (result.status === "COMMITTED") {
+        void invalidate(result.period_start && result.period_end ? { start: result.period_start, end: result.period_end } : undefined);
+      }
+      commit.reset();
+      discard.reset();
+      addPeople.reset();
+      onDone(result);
+    },
   });
   const conflictColumns: Column<UploadConflict>[] = [
     { key: "date", header: "Date", cell: (c) => formatDate(c.date, { weekday: "short" }) },
@@ -92,7 +107,11 @@ function Preview({ upload, onDone, onReread, rereading }: {
   ];
   const isPreview = upload.status === "PREVIEW";
   const sheets = s.sheets ?? [];
-  const busy = rereading || addPeople.isPending || commit.isPending || discard.isPending;
+  const busy = rereading || addPeople.isPending || commit.isPending || discard.isPending || statusCheck.isPending;
+  const failed = [commit, discard, addPeople].find((operation) => operation.isError);
+  const needsStatusCheck = outcomeUnknown(failed?.error);
+  const retryLabel = needsStatusCheck ? "Check upload status" :
+    failed === commit ? "Retry import" : failed === discard ? "Retry discard" : "Retry adding employees";
   return (
     <Card>
       <CardHeader
@@ -105,7 +124,7 @@ function Preview({ upload, onDone, onReread, rereading }: {
             {sheets.length > 1 && (
               <div>
                 <label htmlFor="upload-sheet" className="mb-1.5 block text-xs font-medium text-ink">Sheet read</label>
-                <Select id="upload-sheet" value={s.sheet ?? ""} disabled={!isPreview || !onReread || busy}
+                <Select id="upload-sheet" value={s.sheet ?? ""} disabled={!isPreview || !onReread || busy || needsStatusCheck}
                   onChange={(e) => onReread?.({ sheet: e.target.value, presence_mode: s.presence_mode ?? undefined })}>
                   {sheets.map((sh) => (
                     <option key={sh.name} value={sh.name} disabled={!sh.usable}>
@@ -118,7 +137,7 @@ function Preview({ upload, onDone, onReread, rereading }: {
             {s.presence_list && (
               <div>
                 <label htmlFor="upload-presence" className="mb-1.5 block text-xs font-medium text-ink">Each listed day counts as</label>
-                <Select id="upload-presence" value={s.presence_mode ?? "OFFICE"} disabled={!isPreview || !onReread || busy}
+                <Select id="upload-presence" value={s.presence_mode ?? "OFFICE"} disabled={!isPreview || !onReread || busy || needsStatusCheck}
                   onChange={(e) => onReread?.({ sheet: s.sheet ?? undefined, presence_mode: e.target.value as "OFFICE" | "WFH" })}>
                   <option value="OFFICE">Office (WFO)</option>
                   <option value="WFH">Work from home</option>
@@ -173,7 +192,7 @@ function Preview({ upload, onDone, onReread, rereading }: {
                 {unknown.length} employee ID(s) are not in the app yet ({unknownRows} row(s))
               </h3>
               {isPreview && addable.length > 0 && (
-                <Button icon={<UserPlus className="size-4" />} loading={addPeople.isPending} disabled={busy && !addPeople.isPending} onClick={() => addPeople.mutate()}>
+                <Button icon={<UserPlus className="size-4" />} loading={addPeople.isPending} disabled={busy || needsStatusCheck} onClick={() => { commit.reset(); discard.reset(); addPeople.mutate(); }}>
                   Add {addable.length} employee(s) and re-check
                 </Button>
               )}
@@ -213,17 +232,42 @@ function Preview({ upload, onDone, onReread, rereading }: {
             <DataTable caption="Row problems" columns={errorColumns} rows={otherErrors} rowKey={(e) => e.row} />
           </div>
         )}
+        {s.error_rows > s.errors.length && (
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            <p>Preview includes {s.errors.length} of {s.error_rows} row problems.</p>
+            <ExportButton path={`/admin/attendance-uploads/${upload.id}/row-problems`} label="Download all row problems (JSON)" size="sm" />
+          </div>
+        )}
+        {isPreview && s.date_from && (
+          <section aria-label="Import impact" className="space-y-2 rounded-lg bg-surface-2 p-4 text-sm text-ink-2">
+            <h3 className="font-semibold text-ink">Import impact</h3>
+            <p>{s.coverage_start && s.coverage_end
+              ? <>Estimated coverage{s.coverage_as_of && ` as of ${formatDate(s.coverage_as_of)}`}. <strong>{formatDate(s.coverage_start)} – {formatDate(s.coverage_end)}</strong> for {s.employees} {s.employees === 1 ? "employee" : "employees"}.</>
+              : <>The import applies to {s.employees} {s.employees === 1 ? "employee" : "employees"} with valid rows in this file.</>}</p>
+            {s.new_absences != null ? <p><strong>{s.new_absences}</strong> previously uncovered scheduled days are expected to become absences.</p>
+              : s.coverage_start && <p>The number of newly absent days is unavailable for this preview.</p>}
+            <p>Past scheduled days within coverage that have no attendance entry count as absences for employees in this file.</p>
+          </section>
+        )}
         {isPreview && (
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
             {s.protected_overrides > 0 ? (
-              <Checkbox label={`Overwrite ${s.protected_overrides} day(s) an admin overrode (otherwise they are skipped)`} checked={overwrite} onChange={(e) => setOverwrite(e.target.checked)} />
+            <Checkbox label={`Overwrite ${s.protected_overrides} day(s) an admin overrode (otherwise they are skipped)`} checked={overwrite} disabled={busy || needsStatusCheck} onChange={(e) => setOverwrite(e.target.checked)} />
             ) : <span className="text-xs text-ink-3">Days are upserted per employee and date; re-importing a file replaces its earlier values.</span>}
             <div className="flex gap-2">
-              <Button variant="ghost" icon={<Trash2 className="size-4" />} loading={discard.isPending} disabled={busy && !discard.isPending} onClick={() => discard.mutate()}>Discard</Button>
-              <Button loading={commit.isPending} disabled={!s.valid_rows || (busy && !commit.isPending)} onClick={() => commit.mutate()}>Import {s.employee_days} day(s)</Button>
+              <Button variant="ghost" icon={<Trash2 className="size-4" />} loading={discard.isPending} disabled={busy || needsStatusCheck} onClick={() => { commit.reset(); addPeople.reset(); discard.mutate(); }}>Discard</Button>
+              <Button loading={commit.isPending} disabled={!s.valid_rows || busy || needsStatusCheck} onClick={() => { discard.reset(); addPeople.reset(); commit.mutate(); }}>Import {s.employee_days} day(s)</Button>
             </div>
           </div>
         )}
+        {isPreview && <OperationFeedback
+          pending={statusCheck.isPending ? "Checking the upload status…" : commit.isPending ? "Applying attendance changes…" :
+            discard.isPending ? "Discarding the preview…" : addPeople.isPending ? "Adding employees and checking the rows again…" : undefined}
+          success={statusCheck.isSuccess && !failed ? "The upload is still a preview." : undefined}
+          error={statusCheck.error ?? failed?.error}
+          retryLabel={retryLabel}
+          onRetry={failed ? needsStatusCheck ? () => statusCheck.mutate() : () => failed.mutate() : undefined}
+        />}
       </div>
     </Card>
   );
@@ -236,11 +280,18 @@ export function AttendanceImportPage() {
   // The file behind the preview on screen, kept so it can be read again (another sheet, WFH instead of office).
   const [previewFile, setPreviewFile] = useState<{ file: File; uploadId: number } | null>(null);
   const [current, setCurrent] = useState<AttendanceUpload | null>(null);
-  const history = useQuery({ queryKey: KEY, queryFn: () => api.get<AttendanceUpload[]>("/admin/attendance-uploads") });
+  const history = useQuery({ queryKey: KEY, queryFn: ({ signal }) => api.get<AttendanceUpload[]>("/admin/attendance-uploads", undefined, signal) });
   const upload = useMutation({
     mutationFn: async ({ f, opts, replace }: { f: File; opts?: ReadOptions; replace?: number }) => {
-      if (replace !== undefined) await api.post(`/admin/attendance-uploads/${replace}/discard`);
-      return { f, u: await api.upload<AttendanceUpload>("/admin/attendance-uploads", f, { ...opts }) };
+      const u = await api.upload<AttendanceUpload>("/admin/attendance-uploads", f, { ...opts });
+      if (replace !== undefined) {
+        try {
+          await api.post(`/admin/attendance-uploads/${replace}/discard`);
+        } catch {
+          toast.error("The new preview is ready. Check Recent uploads to discard the previous preview if it is still open.");
+        }
+      }
+      return { f, u };
     },
     onSuccess: ({ f, u }) => {
       setCurrent(u);
@@ -249,7 +300,7 @@ export function AttendanceImportPage() {
       if (fileRef.current) fileRef.current.value = "";
       history.refetch();
     },
-    onError: (e) => { toast.error(e); history.refetch(); },
+    onError: () => { void history.refetch(); },
   });
   const columns: Column<AttendanceUpload>[] = [
     { key: "file", header: "File", cell: (u) => <button type="button" className="font-medium text-ink hover:text-brand-text hover:underline" onClick={() => setCurrent(u)}>{u.filename}</button> },
@@ -267,10 +318,23 @@ export function AttendanceImportPage() {
         <div className="flex flex-wrap items-end gap-3 p-4 sm:p-5">
           <div className="min-w-0 flex-1 basis-64">
             <label htmlFor="wfo-file" className="mb-1.5 block text-sm font-medium text-ink">File</label>
-            <input ref={fileRef} id="wfo-file" type="file" accept=".csv,.tsv,.txt,.xlsx,.xlsm,.xls,.pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            <input ref={fileRef} id="wfo-file" type="file" disabled={upload.isPending} accept=".csv,.tsv,.txt,.xlsx,.xlsm,.xls,.pdf" onChange={(e) => {
+              upload.reset();
+              setFile(e.target.files?.[0] ?? null);
+            }}
               className="block w-full min-w-0 rounded-control border border-line-strong bg-surface text-sm text-ink file:mr-3 file:border-0 file:bg-brand-soft file:px-3 file:py-2 file:text-sm file:font-semibold file:text-brand-text" />
           </div>
           <Button icon={<FileUp className="size-4" />} disabled={!file} loading={upload.isPending && !!file} onClick={() => file && upload.mutate({ f: file })}>Upload and preview</Button>
+        </div>
+        <div className="px-4 pb-3 sm:px-5">
+          <OperationFeedback
+            pending={upload.isPending ? `${upload.variables?.replace === undefined ? "Uploading and checking" : "Rechecking"} ${upload.variables?.f.name ?? "the timesheet"}…` : undefined}
+            success={upload.isSuccess && current?.id === upload.data.u.id && current.status === "PREVIEW"
+              ? `Preview ready for ${upload.data.u.filename}.` : undefined}
+            error={upload.error}
+            retryLabel="Retry preview"
+            onRetry={upload.isError && upload.variables ? () => upload.mutate(upload.variables!) : undefined}
+          />
         </div>
         <details className="border-t border-line px-4 py-3 text-xs text-ink-2 sm:px-5">
           <summary className="cursor-pointer rounded-control font-semibold text-brand-text">Accepted files and columns</summary>
@@ -290,7 +354,7 @@ export function AttendanceImportPage() {
       {current?.summary && (
         <Preview key={current.id + current.status + (current.summary.employees_added ?? 0)} upload={current} rereading={upload.isPending}
           onReread={canReread ? (opts) => upload.mutate({ f: previewFile!.file, opts, replace: current.id }) : undefined}
-          onDone={(u) => { setCurrent(u); history.refetch(); }} />
+          onDone={(u) => { setCurrent((shown) => shown?.id === u.id ? u : shown); void history.refetch(); }} />
       )}
       <Card>
         <CardHeader title="Recent uploads" />

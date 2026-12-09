@@ -33,8 +33,7 @@ export function ChartCard({ title, subtitle, actions, loading, error, onRetry, i
   let body: ReactNode;
   if (error) body = <ErrorState error={error} onRetry={onRetry} />;
   else if (loading) body = <ChartSkeleton height={height} />;
-  else if (isEmpty) body = <EmptyState title="No data for this period" description={emptyText ?? "Adjust the date range or filters."} />;
-  else if (asTable && table)
+  else if (asTable && table?.rows.length)
     body = (
       <div className="data-table-scroll max-h-(--chart-table-height) overflow-auto px-4 pb-3" tabIndex={0} role="region" aria-label={`${title} data table`}>
         <table className="w-full text-xs">
@@ -61,6 +60,7 @@ export function ChartCard({ title, subtitle, actions, loading, error, onRetry, i
         </table>
       </div>
     );
+  else if (isEmpty) body = <EmptyState title="No data for this period" description={emptyText ?? "Adjust the date range or filters."} />;
   else
     body = (
       <div className="flex min-w-0 flex-1 flex-col px-2 pb-3 pt-3">
@@ -80,7 +80,7 @@ export function ChartCard({ title, subtitle, actions, loading, error, onRetry, i
         actions={
           <>
             {actions}
-            {table && !isEmpty && !loading && !error && (
+            {!!table?.rows.length && !loading && !error && (
               <button
                 type="button"
                 onClick={() => setAsTable((t) => !t)}

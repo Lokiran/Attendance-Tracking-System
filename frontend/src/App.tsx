@@ -10,9 +10,9 @@ import { EmptyState } from "@/components/ui/States";
 import { ToastProvider } from "@/components/ui/Toast";
 import { ApiError } from "@/lib/api";
 import { LoginPage } from "@/pages/LoginPage";
-import { MyDashboard } from "@/pages/MyDashboard";
 
 // Route-level code splitting: each page loads on first visit.
+const MyDashboard = lazy(() => import("@/pages/MyDashboard").then((m) => ({ default: m.MyDashboard })));
 const AuditLogPage = lazy(() => import("@/pages/admin/AuditLogPage").then((m) => ({ default: m.AuditLogPage })));
 const EmployeesAdmin = lazy(() => import("@/pages/admin/EmployeesAdmin").then((m) => ({ default: m.EmployeesAdmin })));
 const OrganisationPage = lazy(() => import("@/pages/admin/OrganisationPage").then((m) => ({ default: m.OrganisationPage })));
@@ -21,11 +21,11 @@ const DevicesAdmin = lazy(() => import("@/pages/admin/DevicesAdmin").then((m) =>
 const OrgDashboard = lazy(() => import("@/pages/admin/OrgDashboard").then((m) => ({ default: m.OrgDashboard })));
 const PolicyAdmin = lazy(() => import("@/pages/admin/PolicyAdmin").then((m) => ({ default: m.PolicyAdmin })));
 const SchedulesAdmin = lazy(() => import("@/pages/admin/SchedulesAdmin").then((m) => ({ default: m.SchedulesAdmin })));
-const EmployeeDetailPage = lazy(() => import("@/pages/EmployeeDetailPage").then((m) => ({ default: m.EmployeeDetailPage })));
+const ManagerPersonAttendancePage = lazy(() => import("@/pages/ManagerPersonAttendancePage").then((m) => ({ default: m.ManagerPersonAttendancePage })));
 const ProfilePage = lazy(() => import("@/pages/ProfilePage").then((m) => ({ default: m.ProfilePage })));
 const ReportsPage = lazy(() => import("@/pages/ReportsPage").then((m) => ({ default: m.ReportsPage })));
 const TeamDashboard = lazy(() => import("@/pages/TeamDashboard").then((m) => ({ default: m.TeamDashboard })));
-const MyWfoPage = lazy(() => import("@/pages/wfo/WfoPages").then((m) => ({ default: m.MyWfoPage })));
+const WorkspaceDetailsPage = lazy(() => import("@/pages/WorkspaceDetailsPage").then((m) => ({ default: m.WorkspaceDetailsPage })));
 const MemberWfoPage = lazy(() => import("@/pages/wfo/WfoPages").then((m) => ({ default: m.MemberWfoPage })));
 const TeamWfoPage = lazy(() => import("@/pages/wfo/WfoPages").then((m) => ({ default: m.TeamWfoPage })));
 const OrgWfoPage = lazy(() => import("@/pages/wfo/WfoPages").then((m) => ({ default: m.OrgWfoPage })));
@@ -54,13 +54,13 @@ export function AppRoutes() {
         <Route element={<RequireAuth />}>
           <Route element={<AppLayout />}>
             <Route index element={<MyDashboard />} />
-            <Route path="my/wfo" element={<MyWfoPage />} />
+            <Route path="my/wfo" element={<WorkspaceDetailsPage />} />
             <Route path="profile" element={<ProfilePage />} />
             <Route element={<RequireAuth roles={["MANAGER", "ADMIN"]} />}>
               <Route path="team" element={<TeamDashboard />} />
               <Route path="team/wfo" element={<TeamWfoPage />} />
               <Route path="team/wfo/:id" element={<MemberWfoPage />} />
-              <Route path="people/:id" element={<EmployeeDetailPage />} />
+              <Route path="people/:id" element={<ManagerPersonAttendancePage />} />
               <Route path="reports" element={<ReportsPage />} />
               <Route path="admin/managers/:id" element={<ManagerDashboardPage />} />
             </Route>

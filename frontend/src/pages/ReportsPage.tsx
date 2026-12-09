@@ -31,7 +31,7 @@ export function ReportsPage() {
   const [month, setMonth] = useState(today.slice(0, 7));
   const [departmentId, setDepartmentId] = useState("");
   const [employeeId, setEmployeeId] = useState("");
-  const departments = useQuery({ queryKey: ["departments"], queryFn: () => api.get<Department[]>("/departments"), enabled: isAdmin });
+  const departments = useQuery({ queryKey: ["departments"], queryFn: ({ signal }) => api.get<Department[]>("/departments", undefined, signal), enabled: isAdmin });
   const scope = { department_id: departmentId || undefined };
   const [year, mon] = month.split("-").map(Number);
 

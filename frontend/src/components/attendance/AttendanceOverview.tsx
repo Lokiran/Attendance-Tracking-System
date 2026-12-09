@@ -6,15 +6,12 @@ import { Card } from "@/components/ui/Card";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { bandMessage, WfoBandPill, WfoTargetBar } from "@/components/wfo/WfoParts";
 import { addDays, isoWeekday } from "@/lib/dates";
+import { LOWER_OFFICE_HOURS_REFERENCE_MINUTES, OFFICE_HOURS_REFERENCE_MINUTES } from "@/lib/attendanceTargets";
 import { formatMinutes, formatPercent } from "@/lib/format";
 import { useOrganisationHolidays } from "@/lib/queries";
-import type { DayStatus, Summary, WfoBand } from "@/lib/types";
+import type { DayStatus, Summary } from "@/lib/types";
 
 const days = (n: number) => (n === 1 ? "1 day" : `${n} days`);
-const MINIMUM_OFFICE_MINUTES = 4 * 60;
-const GREEN_OFFICE_MINUTES = 7 * 60;
-const WFO_TARGET_DAYS = 12;
-const WFO_ORANGE_MINIMUM_DAYS = 7;
 
 /** What a click on a panel opens. */
 export type OverviewTarget = "wfo" | "hours" | "days";
@@ -155,30 +152,30 @@ export function AttendanceOverview({ s, onOpen, active, onFilter, filter }: {
       if (isoWeekday(date) <= 5 && !holidayDates.has(date)) workingDays++;
     }
   }
-  const band: WfoBand | null = !w ? null
-    : w.wfo_days >= WFO_TARGET_DAYS ? "MET"
-    : w.wfo_days >= WFO_ORANGE_MINIMUM_DAYS ? "NEAR" : "BELOW";
-  const wfoShortfall = w ? Math.max(0, WFO_TARGET_DAYS - w.wfo_days) : 0;
   const attendanceRate = w && workingDays ? (w.wfo_days / workingDays) * 100 : null;
   const shiftPerDay = s.expected_days ? Math.round(s.required_minutes / s.expected_days) : null;
   const avg = s.hours_days > 0 ? s.average_net_minutes : null;
-  const greenAverage = s.net_minutes >= GREEN_OFFICE_MINUTES * s.hours_days;
-  const meetsMinimum = s.net_minutes >= MINIMUM_OFFICE_MINUTES * s.hours_days;
-  const averageColor = greenAverage ? "var(--good)" : meetsMinimum ? "var(--warning)" : "var(--critical)";
+  const noTimesheet = s.no_timesheet_days > 0 && !(s.present_days || s.absent_days || s.wfh_days || s.leave_days);
+  const aboveUpperReference = s.net_minutes >= OFFICE_HOURS_REFERENCE_MINUTES * s.hours_days;
+  const aboveLowerReference = s.net_minutes >= LOWER_OFFICE_HOURS_REFERENCE_MINUTES * s.hours_days;
+  const averageColor = aboveUpperReference ? "var(--good)" : aboveLowerReference ? "var(--warning)" : "var(--critical)";
   const toggle = (status: DayStatus) => onFilter?.({ status: filter?.status === status ? "" : status, exceptions: false });
   const filterProps = (status: DayStatus) => onFilter ? { onClick: () => toggle(status), pressed: filter?.status === status } : {};
 
   return (
     <div className="grid gap-3 lg:grid-cols-12 xl:gap-4">
-      {w && band ? (
+      {w ? (
         <Panel
           title="Work from office"
           icon={<Building2 className="size-4" />}
-          badge={<span title="12 or more days: On target · 7–11 days: Close · 0–6 days: Below target"><WfoBandPill band={band} /></span>}
+          badge={<WfoBandPill band={w.wfo_band} />}
           value={w.wfo_days}
-          unit={`of ${WFO_TARGET_DAYS} days required`}
-          bar={<WfoTargetBar wfo={w.wfo_days} required={WFO_TARGET_DAYS} band={band} label={`WFO days: ${w.wfo_days} of ${WFO_TARGET_DAYS} required`} />}
-          caption={bandMessage(w.wfo_days, WFO_TARGET_DAYS)}
+          unit={w.required_days > 0 ? `of ${days(w.required_days)} required` : "office days"}
+          bar={w.required_days > 0 && <WfoTargetBar wfo={w.wfo_days} required={w.required_days} band={w.wfo_band}
+            label={`WFO days: ${w.wfo_days} of ${w.required_days} required`} />}
+          caption={w.required_days === 0 ? "No office days required for this period."
+            : w.shortfall_days > 0 ? `${days(w.shortfall_days)} of office attendance still needed`
+              : bandMessage(w.wfo_days, w.required_days)}
           onOpen={onOpen && (() => onOpen("wfo"))}
           active={active === "wfo"}
           openLabel="Work from office: show week by week"
@@ -186,7 +183,7 @@ export function AttendanceOverview({ s, onOpen, active, onFilter, filter }: {
           footer={<>
             <Stat label="Working days" value={workingDays ?? "—"}
               title={needsCalendarCount ? "Monday through Friday, excluding organisation holidays" : "Monday through Friday, excluding applicable holidays"} />
-            <Stat label={wfoShortfall ? "Short by" : "Required"} value={wfoShortfall ? days(wfoShortfall) : WFO_TARGET_DAYS} />
+            <Stat label={w.shortfall_days > 0 ? "Short by" : "Required"} value={w.shortfall_days > 0 ? days(w.shortfall_days) : w.required_days} />
           </>}
         />
       ) : (
@@ -199,15 +196,15 @@ export function AttendanceOverview({ s, onOpen, active, onFilter, filter }: {
         icon={<Clock3 className="size-4" />}
         badge={avg !== null && (
           <span className="whitespace-nowrap rounded-full border border-line px-2 py-0.5 text-xs font-medium" style={{ color: averageColor }}>
-            {greenAverage ? "7h target met" : meetsMinimum ? "Minimum met" : "Below minimum"}
+            {aboveUpperReference ? "7h or more" : aboveLowerReference ? "4h to under 7h" : "Under 4h"}
           </span>
         )}
-        value={avg !== null ? formatMinutes(avg) : <span className="text-2xl font-medium text-ink-2">Not recorded</span>}
+        value={avg !== null ? formatMinutes(avg) : <span className="text-2xl font-medium text-ink-2">{noTimesheet ? "No timesheet" : "Not recorded"}</span>}
         unit={avg !== null ? (shiftPerDay ? `per day · shift ${formatMinutes(shiftPerDay)}` : "per day") : undefined}
-        bar={avg !== null ? <Bar value={avg} max={GREEN_OFFICE_MINUTES} label="Average office hours toward 7 hours" color={averageColor} /> : undefined}
+        bar={avg !== null ? <Bar value={avg} max={OFFICE_HOURS_REFERENCE_MINUTES} label="Average office hours against a 7-hour reference" color={averageColor} /> : undefined}
         caption={avg !== null
-          ? <>Recorded on {days(s.hours_days)}: {formatMinutes(s.net_minutes)}.</>
-          : <span className="text-ink-3">Not in this timesheet. Hours show when it has In / Out times.</span>}
+          ? <>7h reference · {formatMinutes(s.net_minutes)} recorded across {days(s.hours_days)}</>
+          : <span className="text-ink-3">Office hours appear when the timesheet includes hours or arrival and leaving times.</span>}
         onOpen={onOpen && avg !== null ? () => onOpen("hours") : undefined}
         active={active === "hours"}
         openLabel="Average office hours: show hours per day"

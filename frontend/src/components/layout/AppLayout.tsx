@@ -50,7 +50,7 @@ const SECTIONS: { title: string; items: NavItem[] }[] = [
     title: "Workspace",
     items: [
       { to: "/", label: "My dashboard", icon: LayoutDashboard, end: true },
-      { to: "/my/wfo", label: "Office days", icon: Building },
+      { to: "/my/wfo", label: "Shift & office", icon: Building },
     ],
   },
   {
@@ -107,14 +107,14 @@ function Sidebar({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: (
   const [sectionPreferences, setSectionPreferences] = useState<Record<string, boolean>>({});
   return (
     <nav aria-label="Main" className="flex h-full flex-col gap-4 overflow-y-auto px-3 py-4">
-      <NavLink to="/" onClick={onNavigate} aria-label="Nexa Attendance home"
+      <NavLink to="/" onClick={onNavigate} aria-label="Nexa Pulse home"
         className={clsx("flex items-center gap-3 rounded-control px-2 py-1", collapsed && "justify-center px-0")}>
         <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-control bg-brand text-on-brand" aria-hidden>
           <CalendarCheck className="size-5" />
         </span>
         {!collapsed && (
           <div className="leading-tight">
-            <div className="text-sm font-semibold text-on-secondary">Nexa Attendance</div>
+            <div className="text-sm font-semibold text-on-secondary">Nexa Pulse</div>
             <div className="text-caption text-on-secondary-muted">Nexa Technologies</div>
           </div>
         )}

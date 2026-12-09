@@ -56,6 +56,30 @@ public sealed partial class ReportsController(ReportService reports, AttendanceD
         return (start, end, employeeId);
     }
 
+    [HttpGet("api/reports/team-member-attendance.{format}")]
+    [Tags("reports")]
+    [Authorize(Policy = SessionAuth.ManagerOrAdmin)]
+    public Task<IActionResult> TeamMemberAttendance(string format, CancellationToken ct)
+    {
+        if (format is not ("csv" or "xlsx"))
+        {
+            return Task.FromResult<IActionResult>(NotFound());
+        }
+
+        var q = new QueryReader(Request);
+        var (start, end) = Params.Range(q, data.Today, settings);
+        var id = q.RequiredInt("employee_id");
+        var showWeekends = q.Bool("show_weekends", false);
+        var order = q.Choice("order", "asc", "asc", "desc");
+        q.ThrowIfInvalid();
+        return Export("team-member-attendance", new()
+        {
+            ["employee_id"] = id, ["start"] = start, ["end"] = end, ["format"] = format,
+            ["show_weekends"] = showWeekends, ["order"] = order,
+        }, () => reports.TeamMemberAttendanceAsync(HttpContext.Auth().User, id, start, end, showWeekends, order == "desc", format, ct),
+        format == "csv" ? Csv : Xlsx);
+    }
+
     /// <summary>Daily attendance for one employee.</summary>
     [HttpGet("api/reports/employee-attendance.csv")]
     [Tags("reports")]

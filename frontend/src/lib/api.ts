@@ -37,7 +37,7 @@ export function buildUrl(path: string, params?: Params): string {
   return `${BASE}${path}${q ? `?${q}` : ""}`;
 }
 
-async function request(method: string, path: string, opts: { params?: Params; body?: unknown } = {}) {
+async function request(method: string, path: string, opts: { params?: Params; body?: unknown; signal?: AbortSignal } = {}) {
   const headers: Record<string, string> = { Accept: "application/json" };
   const isForm = opts.body instanceof FormData; // the browser sets the multipart boundary itself
   if (opts.body !== undefined && !isForm) headers["Content-Type"] = "application/json";
@@ -51,11 +51,14 @@ async function request(method: string, path: string, opts: { params?: Params; bo
       method,
       headers,
       credentials: "include",
+      signal: opts.signal,
       body: isForm ? (opts.body as FormData) : opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
     });
   } catch {
+    opts.signal?.throwIfAborted();
     throw new ApiError(0, "network_error", "Cannot reach the server. Check your connection and try again.");
   }
+  opts.signal?.throwIfAborted();
   if (!res.ok) {
     let payload: { error?: { code?: string; message?: string; details?: unknown }; request_id?: string } = {};
     try {
@@ -63,6 +66,7 @@ async function request(method: string, path: string, opts: { params?: Params; bo
     } catch {
       /* non-JSON error body */
     }
+    opts.signal?.throwIfAborted();
     const err = new ApiError(
       res.status,
       payload.error?.code ?? "http_error",
@@ -80,8 +84,8 @@ async function request(method: string, path: string, opts: { params?: Params; bo
 }
 
 export const api = {
-  async get<T>(path: string, params?: Params): Promise<T> {
-    return (await request("GET", path, { params })).json();
+  async get<T>(path: string, params?: Params, signal?: AbortSignal): Promise<T> {
+    return (await request("GET", path, { params, signal })).json();
   },
   async post<T>(path: string, body?: unknown): Promise<T> {
     return (await request("POST", path, { body: body ?? {} })).json();

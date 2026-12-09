@@ -42,8 +42,8 @@ type FormValues = z.infer<typeof baseSchema>;
 const passwordRule = (v: string | undefined) => !!v && v.length >= 10 && /[A-Za-z]/.test(v) && /\d/.test(v);
 
 function useAdminLookups() {
-  const departments = useQuery({ queryKey: ["departments"], queryFn: () => api.get<Department[]>("/departments") });
-  const managers = useQuery({ queryKey: [...qk.admin, "managers"], queryFn: () => api.get<AdminUser[]>("/managers") });
+  const departments = useQuery({ queryKey: ["departments"], queryFn: ({ signal }) => api.get<Department[]>("/departments", undefined, signal) });
+  const managers = useQuery({ queryKey: [...qk.admin, "managers"], queryFn: ({ signal }) => api.get<AdminUser[]>("/managers", undefined, signal) });
   return { departments: departments.data ?? [], managers: managers.data ?? [] };
 }
 
@@ -190,7 +190,7 @@ export function EmployeesAdmin() {
   const [toggling, setToggling] = useState<AdminUser | null>(null);
   const page = Number(get("page", "1")) || 1;
   const params = { search: get("q"), role: get("role"), department_id: get("dept"), is_active: get("active", "true"), page, page_size: 15 };
-  const users = useQuery({ queryKey: [...qk.admin, "users", params], queryFn: () => api.get<Page<AdminUser>>("/admin/users", params), placeholderData: keepPreviousData });
+  const users = useQuery({ queryKey: [...qk.admin, "users", params], queryFn: ({ signal }) => api.get<Page<AdminUser>>("/admin/users", params, signal), placeholderData: keepPreviousData });
   const toggle = useMutation({
     mutationFn: (u: AdminUser) => api.patch<AdminUser>("/admin/users/" + u.id, { is_active: !u.is_active }),
     onSuccess: (u) => {

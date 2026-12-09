@@ -1,16 +1,15 @@
 import { clsx } from "clsx";
-import { AlarmClock, CheckCircle2, ChevronRight, Clock3, XCircle } from "lucide-react";
-import type { ReactNode } from "react";
+import { AlarmClock, CheckCircle2, Clock3, XCircle } from "lucide-react";
 
-import { DailyHoursChart, InOutChart, OfficeDaysByMonthChart } from "@/components/charts/Charts";
+import { DailyHoursChart, InOutChart, MonthlyAttendanceLine } from "@/components/charts/Charts";
 import { ChartCard, Legend } from "@/components/charts/ChartCard";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/States";
 import { STATUS_META } from "@/components/ui/StatusBadge";
-import { WfoDaysCell } from "@/components/wfo/WfoParts";
-import { addDays } from "@/lib/dates";
-import { clockTime, formatDate, formatMinutes, formatPercent, minutesOfDay, STATUS_LABEL } from "@/lib/format";
+import { OFFICE_HOURS_REFERENCE_MINUTES } from "@/lib/attendanceTargets";
+import { addDays, startOfMonth } from "@/lib/dates";
+import { clockTime, formatAttendanceHours, formatDate, formatMinutes, minutesOfDay, STATUS_LABEL } from "@/lib/format";
 import type { DayRecord, MonthSummary, TrendBucket, WfoBand, WfoWeek } from "@/lib/types";
 
 const BAND_TEXT: Record<WfoBand, string> = { MET: "On target", NEAR: "Close", BELOW: "Below target" };
@@ -66,27 +65,27 @@ export function DailyCard({ days, loading, error, onRetry, view, onView, onSelec
   const withTimes = days.filter((d) => d.first_in);
   const ins = withTimes.map((d) => minutesOfDay(d.first_in)!).sort((a, b) => a - b);
   const median = ins.length ? ins[Math.floor(ins.length / 2)] : null;
-  const hoursRows = days.filter((d) => d.scheduled_workday || d.net_minutes > 0);
+  const hoursRows = days.filter((d) => d.scheduled_workday || d.hours_known);
   return (
     <ChartCard
       id="dash-daily"
       className={clsx("dashboard-details flex-1", highlight && "ring-2 ring-brand")}
       title={view === "hours" ? "Office hours per day" : "Arrival and leaving"}
       subtitle={view === "hours"
-        ? <>{formatDate(start)} – {formatDate(end)}{averageMinutes ? <> · average {formatMinutes(averageMinutes)} a day</> : null} · click a bar for the day</>
+        ? <>{formatDate(start)} – {formatDate(end)}{averageMinutes != null ? <> · average {formatMinutes(averageMinutes)} a day</> : null} · click a bar for the day</>
         : <>{withTimes.length} days with times{median !== null ? <> · usually in by {clockTime(median)}</> : null} · click a bar for the day</>}
       actions={<Segmented label="Daily view" value={view} onChange={onView} options={[{ value: "hours", label: "Hours" }, { value: "inout", label: "In & out" }]} />}
       loading={loading}
       error={error}
       onRetry={onRetry}
-      isEmpty={view === "hours" ? !days.some((d) => d.net_minutes > 0) : withTimes.length === 0}
+      isEmpty={view === "hours" ? !days.some((d) => d.hours_known) : withTimes.length === 0}
       emptyText={view === "hours" ? "The timesheets for this period have no hours (only the days people were in)." : "The timesheets for this period have no In / Out times."}
       legend={view === "hours"
         ? <Legend items={[{ label: "Office hours", color: "var(--series-1)" }, { label: "Shift", color: "var(--text-3)", dashed: true }]} />
         : <Legend items={[{ label: "In to out", color: "var(--series-1)" }, { label: "Shift window", color: "var(--surface-3)" }, ...(shift ? [{ label: "Late after", color: "var(--serious)", dashed: true }] : [])]} />}
       table={view === "hours"
-        ? { columns: ["Date", "Status", "Office hours", "Shift"], rows: hoursRows.map((d) => [formatDate(d.date, { weekday: "short" }), STATUS_LABEL[d.status], d.hours_known ? formatMinutes(d.net_minutes) : "Not recorded", formatMinutes(d.required_minutes)]) }
-        : { columns: ["Date", "In", "Out", "Office hours"], rows: withTimes.map((d) => [formatDate(d.date, { weekday: "short" }), clockTime(minutesOfDay(d.first_in)), clockTime(minutesOfDay(d.last_out)), d.hours_known ? formatMinutes(d.net_minutes) : "—"]) }}
+        ? { columns: ["Date", "Status", "Office hours", "Shift"], rows: hoursRows.map((d) => [formatDate(d.date, { weekday: "short" }), STATUS_LABEL[d.status], formatAttendanceHours(d.status, d.hours_known ? d.net_minutes : null), formatMinutes(d.required_minutes)]) }
+        : { columns: ["Date", "In", "Out", "Office hours"], rows: withTimes.map((d) => [formatDate(d.date, { weekday: "short" }), clockTime(minutesOfDay(d.first_in)), clockTime(minutesOfDay(d.last_out)), formatAttendanceHours(d.status, d.hours_known ? d.net_minutes : null)]) }}
       height={280}
     >
       {view === "hours"
@@ -225,59 +224,46 @@ export function WeekByWeek({ weeks, buckets, days, start, end, onSelectDay, high
   );
 }
 
-/** Month by month: office days against the requirement (chart), then each month's figures; click to open it. */
-export function MonthByMonth({ months, loading, error, onRetry, onSelect, current }: {
+/** Both trends use the same month selection as the calendar. */
+export function MonthByMonth({ months, loading, error, onRetry, onSelect, month }: {
   months: MonthSummary[];
   loading: boolean;
   error: unknown;
   onRetry: () => void;
   onSelect: (m: MonthSummary) => void;
-  current?: { start: string; end: string };
+  month: string;
 }) {
-  const required = Math.max(0, ...months.filter((m) => m.covered && !m.partial).map((m) => m.required_days)) || 12;
-  const rows: ReactNode = (
-    <ul className="mt-2 divide-y divide-line border-t border-line">
-      {[...months].reverse().filter((m) => m.covered).map((m) => {
-        const selected = current && current.start === m.start && current.end === m.end;
-        return (
-          <li key={m.label}>
-            <button
-              type="button"
-              onClick={() => onSelect(m)}
-              aria-current={selected ? "true" : undefined}
-              className={clsx("grid w-full grid-cols-[4.5rem_1fr_auto_auto_1rem] items-center gap-3 px-3 py-2 text-left text-sm transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand",
-                selected && "bg-brand-soft")}
-            >
-              <span className="font-medium text-ink">{m.label}</span>
-              <span><WfoDaysCell wfo={m.office_days} required={m.required_days} band={m.wfo_band} /></span>
-              <span className="tabular text-xs text-ink-2" title="Attendance">{formatPercent(m.attendance_percentage)}</span>
-              <span className="tabular w-16 text-right text-xs text-ink-2" title="Average office hours">{m.average_net_minutes === null ? "—" : formatMinutes(m.average_net_minutes)}</span>
-              <ChevronRight className="size-4 text-ink-3" aria-hidden />
-            </button>
-          </li>
-        );
-      })}
-    </ul>
-  );
+  const selected = months.find((entry) => startOfMonth(entry.start) === startOfMonth(month))?.label ?? "";
+  const covered = months.filter((entry) => entry.covered);
+  const hasHours = covered.some((entry) => entry.average_net_minutes !== null);
+  const hoursReference = OFFICE_HOURS_REFERENCE_MINUTES / 60;
   return (
-    <ChartCard
-      title="Month by month"
-      subtitle={`Office days against the ${required} required · click a month to open it`}
-      loading={loading}
-      error={error}
-      onRetry={onRetry}
-      isEmpty={months.length === 0}
-      emptyText="No timesheet has been imported for this person yet."
-      legend={<Legend items={[{ label: "On target", color: "var(--good)" }, { label: "Close", color: "var(--warning)" }, { label: "Below target", color: "var(--critical)" }, { label: "Required", color: "var(--text-2)", dashed: true }]} />}
-      table={{
-        columns: ["Month", "Office days", "Required", "Status", "Attendance", "Average office hours"],
-        rows: months.map((m) => [m.label, m.covered ? m.office_days : "—", m.covered ? m.required_days : "—", m.covered ? BAND_TEXT[m.wfo_band] : "No timesheet",
-          formatPercent(m.attendance_percentage), m.average_net_minutes === null ? "Not recorded" : formatMinutes(m.average_net_minutes)]),
-      }}
-      height={200}
-      footer={rows}
-    >
-      <OfficeDaysByMonthChart months={months} onSelect={onSelect} />
-    </ChartCard>
+    <div className="grid min-w-0 content-start gap-3 sm:grid-cols-2 xl:grid-cols-1">
+      <ChartCard title="Office days by month" subtitle="Dashed line shows required days"
+        loading={loading} error={error} onRetry={onRetry} isEmpty={!covered.length} height={134}
+        emptyText="Office days appear when timesheets are imported."
+        actions={covered.length > 0 && <select aria-label="Open a month" value={covered.some((entry) => entry.label === selected) ? selected : ""}
+          onChange={(event) => { const entry = covered.find((item) => item.label === event.target.value); if (entry) onSelect(entry); }}
+          className="min-w-0 rounded-control border border-line bg-surface px-2 py-1.5 text-xs text-ink">
+          <option value="" disabled>Open month</option>
+          {[...covered].reverse().map((entry) => <option key={entry.start}>{entry.label}</option>)}
+        </select>}
+        table={{
+          columns: ["Month", "Office days", "Required days", "Status"],
+          rows: months.map((entry) => [entry.label, entry.covered ? entry.office_days : "—", entry.covered ? entry.required_days : "—",
+            entry.covered ? BAND_TEXT[entry.wfo_band] : "No timesheet"]),
+        }}>
+        <MonthlyAttendanceLine months={months} metric="days" selected={selected} onSelect={onSelect} />
+      </ChartCard>
+      <ChartCard title="Average office hours by month" subtitle={`${hoursReference}h reference · daily average for each month`}
+        loading={loading} error={error} onRetry={onRetry} isEmpty={!hasHours} height={134}
+        emptyText="Average hours appear when a timesheet includes office hours."
+        table={{
+          columns: ["Month", "Average office hours per day"],
+          rows: months.map((entry) => [entry.label, !entry.covered ? "No timesheet" : entry.average_net_minutes === null ? "Not recorded" : formatMinutes(entry.average_net_minutes)]),
+        }}>
+        <MonthlyAttendanceLine months={months} metric="hours" referenceHours={hoursReference} selected={selected} onSelect={onSelect} />
+      </ChartCard>
+    </div>
   );
 }

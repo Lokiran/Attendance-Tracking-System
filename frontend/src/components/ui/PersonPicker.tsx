@@ -52,12 +52,12 @@ export function PersonPicker({ id, value, onChange, source, selectedLabel, place
     queryKey: ["person-picker", source, query, includeInactive ?? false],
     enabled: open,
     staleTime: 30_000,
-    queryFn: async (): Promise<Person[]> => {
+    queryFn: async ({ signal }): Promise<Person[]> => {
       if (source === "team") {
-        const rows = await api.get<TeamMember[]>("/team/members", { search: query || undefined, limit: LIMIT, include_inactive: includeInactive || undefined });
+        const rows = await api.get<TeamMember[]>("/team/members", { search: query || undefined, limit: LIMIT, include_inactive: includeInactive || undefined }, signal);
         return rows.map((m) => ({ id: m.id, name: m.full_name, detail: [m.employee_code, m.department_name].filter(Boolean).join(" · ") }));
       }
-      const page = await api.get<Page<AdminUser>>("/admin/users", { search: query || undefined, is_active: true, page_size: LIMIT });
+      const page = await api.get<Page<AdminUser>>("/admin/users", { search: query || undefined, is_active: true, page_size: LIMIT }, signal);
       return page.items.map((u) => ({ id: u.id, name: u.full_name, detail: [u.employee_code, u.department?.name].filter(Boolean).join(" · ") }));
     },
   });

@@ -98,7 +98,7 @@ export interface Summary {
   counted_days?: number;
   late_days: number;
   /** WFO figures for the same range (office days against the requirement, weekly breakdown). */
-  wfo?: (WfoSummary & { weekly_wfo_breakdown: WfoWeek[]; calendar_working_days?: number }) | null;
+  wfo?: (WfoSummary & { wfo_band: WfoBand; weekly_wfo_breakdown: WfoWeek[]; calendar_working_days?: number }) | null;
 }
 
 export interface CurrentStatus {
@@ -588,6 +588,10 @@ export interface AttendanceUpload {
     errors: { row: number; employee: string | null; error: string }[];
     date_from: string | null;
     date_to: string | null;
+    coverage_start?: string | null;
+    coverage_end?: string | null;
+    coverage_as_of?: string | null;
+    new_absences?: number | null;
     // File details (uploads made before these existed do not have them)
     sheet?: string | null;
     sheets?: UploadSheet[];

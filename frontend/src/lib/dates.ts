@@ -30,7 +30,9 @@ export function todayInOffice(now: Date = new Date()): string {
 
 function toUtc(d: string): Date {
   const [y, m, day] = d.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, day));
+  const date = new Date(0);
+  date.setUTCFullYear(y, m - 1, day);
+  return date;
 }
 
 function fromUtc(d: Date): string {

@@ -125,6 +125,31 @@ public sealed class UploadApiTests : IDisposable
     // ------------------------------------------------------------------ parsing
 
     [Fact]
+    public async Task Preview_estimates_new_absences_and_download_exposes_all_row_problems()
+    {
+        var csrf = await Admin();
+        var csv = "Employee ID,Date\nEMP001,2026-11-02\n" +
+            string.Concat(Enumerable.Repeat("EMP001,invalid-date\n", 201));
+        var (status, body) = await Upload(csrf, "attendance.csv", Encoding.UTF8.GetBytes(csv));
+        status.Should().Be(HttpStatusCode.Created);
+        var summary = body.GetProperty("summary");
+        S(summary, "coverage_start").Should().Be("2026-11-01");
+        S(summary, "coverage_end").Should().Be("2026-11-09");
+        I(summary, "new_absences").Should().Be(5);
+        summary.GetProperty("errors").GetArrayLength().Should().Be(200);
+
+        var uri = new Uri($"{Url}/{I(body, "id")}/row-problems", UriKind.Relative);
+        using var download = await _host.Client.GetAsync(uri);
+        download.StatusCode.Should().Be(HttpStatusCode.OK);
+        download.Content.Headers.ContentDisposition!.DispositionType.Should().Be("attachment");
+        (await Json(download)).GetArrayLength().Should().Be(201);
+
+        await _host.LoginAsync(_manager);
+        using var forbidden = await _host.Client.GetAsync(uri);
+        forbidden.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
     public void Value_parsers()
     {
         UploadValues.ParseDate("31/03/2026").Should().Be(new DateOnly(2026, 3, 31));

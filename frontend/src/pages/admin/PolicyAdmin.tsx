@@ -27,7 +27,7 @@ type Values = z.infer<typeof schema>;
 export function PolicyAdmin() {
   const toast = useToast();
   const invalidate = useInvalidateAttendance();
-  const q = useQuery({ queryKey: ["policy"], queryFn: () => api.get<Policy>("/policy") });
+  const q = useQuery({ queryKey: ["policy"], queryFn: ({ signal }) => api.get<Policy>("/policy", undefined, signal) });
   const form = useForm<Values>({ resolver: zodResolver(schema) });
   useEffect(() => {
     if (q.data) form.reset({ min_present_minutes: q.data.min_present_minutes, late_grace_minutes: q.data.late_grace_minutes, notes: q.data.notes });

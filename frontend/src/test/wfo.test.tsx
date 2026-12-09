@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import type { AttendanceUpload, EmployeeWfo, OrgWfo, TeamWfo, WfoDay, WfoRow } from "@/lib/types";
 
-import { me, mockApi, renderApp } from "./utils";
+import { apiError, me, mockApi, renderApp } from "./utils";
+import { current } from "./fixtures";
 
 const policy = { min_days_per_week: 3, min_days_per_month: 12, min_office_minutes: 240 };
 const summary = {
@@ -49,24 +50,28 @@ const totals = { headcount: 3, working_days: 21, wfo_days: 9, wfh_days: 8, wfo_p
 
 beforeEach(() => localStorage.clear());
 
-describe("WFO: employee", () => {
-  it("shows KPIs, weekly progress, a labelled calendar and the donut", async () => {
-    mockApi({ "/auth/me": me(), "/me/wfo": employeeWfo() });
+describe("Shift & office", () => {
+  it("shows the assigned shift, office location and the network address seen by ATS", async () => {
+    const { calls } = mockApi({
+      "/auth/me": me(), "/attendance/current": current(),
+      "/me/workspace": { office_location: "BLR", directory_unavailable: false,
+        office: { name: "Bengaluru", code: "BLR", address: "Bengaluru office address", network_name: "Office Wi-Fi" },
+        ip_address: "127.0.0.1", ip_version: "IPv4", is_loopback: true },
+    });
     renderApp("/my/wfo?month=2026-11");
-    expect(await screen.findByRole("heading", { name: "Office days" })).toBeInTheDocument();
-    expect(await screen.findByText("28.6%")).toBeInTheDocument();
-    expect(screen.getAllByText("Non-compliant").length).toBeGreaterThan(0);
-    expect(screen.getByRole("progressbar", { name: "02 Nov – 08 Nov: 2 of 3 WFO days" })).toBeInTheDocument();
-    expect(screen.getByText(/1 short/)).toBeInTheDocument();
-    expect(screen.getByText(/In progress/)).toBeInTheDocument();
-    // calendar cells carry text labels, not colour alone
-    expect(screen.getAllByText("WFO").length).toBeGreaterThan(1);
-    expect(screen.getByText("WFO <min")).toBeInTheDocument(); // 3 h office day: below the 4 h minimum
-    expect(screen.getAllByText("WFH").length).toBeGreaterThan(1);
-    expect(screen.getByLabelText(/Conflicting signals/)).toBeInTheDocument();
-    // donut has a table view with the same numbers
-    await userEvent.setup().click(screen.getAllByRole("button", { name: /table/i })[0]);
-    expect(await screen.findByRole("cell", { name: "4" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Shift & office" })).toBeInTheDocument();
+    const shift = within(screen.getByRole("region", { name: "Shift timings" }));
+    expect(await shift.findByText("09:30 am")).toBeInTheDocument();
+    expect(shift.getByText("06:30 pm")).toBeInTheDocument();
+    const office = within(screen.getByRole("region", { name: "Office location" }));
+    expect(await office.findByText("Bengaluru office address")).toBeInTheDocument();
+    expect(office.getByText("Office Wi-Fi")).toBeInTheDocument();
+    const network = within(screen.getByRole("region", { name: "Network details" }));
+    expect(network.getByText("127.0.0.1")).toBeInTheDocument();
+    expect(network.getByText(/IPv4 · Local loopback/)).toBeInTheDocument();
+    expect(screen.queryByRole("grid")).not.toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Refresh details" }));
+    await waitFor(() => expect(calls.filter((call) => call.path === "/me/workspace")).toHaveLength(2));
   });
 });
 
@@ -127,6 +132,32 @@ describe("WFO: attendance import", () => {
       errors: [{ row: 9, employee: "NOPE", error: "unknown employee 'NOPE'" }],
     },
   };
+
+  it("checks the import result before offering another write after a lost response", async () => {
+    let finishCommit!: (result: Response) => void;
+    const pending = new Promise<Response>((resolve) => { finishCommit = resolve; });
+    const committed = { ...preview, status: "COMMITTED", commit_summary: {
+      applied_days: 178, created_days: 178, skipped_overrides: 2, overrides_overwritten: 0, error_rows: 1,
+    } };
+    const { calls } = mockApi({
+      "/auth/me": me("ADMIN", { id: 1 }),
+      "/admin/attendance-uploads": [preview],
+      "/admin/attendance-uploads/7": committed,
+      "POST /admin/attendance-uploads/7/commit": () => pending,
+    });
+    renderApp("/admin/attendance-import");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "hr.csv" }));
+    const importButton = screen.getByRole("button", { name: "Import 180 day(s)" });
+    await user.click(importButton);
+    expect(await screen.findByText("Applying attendance changes…")).toBeInTheDocument();
+    finishCommit(apiError(503, "Connection lost during import"));
+    expect(await screen.findByText("Connection lost during import")).toBeInTheDocument();
+    expect(importButton).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Check upload status" }));
+    expect(await screen.findByText(/Applied 178 day/)).toBeInTheDocument();
+    expect(calls.filter((call) => call.path.endsWith("/commit"))).toHaveLength(1);
+  });
 
   it("previews an upload and commits it, choosing to overwrite overrides", async () => {
     const { calls } = mockApi({

@@ -2,11 +2,23 @@ import { clsx } from "clsx";
 import { Download, RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { api, type Params } from "@/lib/api";
+import { useReportDownload } from "@/hooks/useReportDownload";
+import type { Params } from "@/lib/api";
 import { formatTime } from "@/lib/format";
 
 import { Button } from "./Button";
-import { useToast } from "./Toast";
+import { OperationFeedback } from "./States";
+
+export function DownloadFeedback({ download }: { download: ReturnType<typeof useReportDownload> }) {
+  const { state } = download;
+  return <OperationFeedback
+    pending={state?.status === "pending" ? `Preparing download: ${state.request.label}…` : undefined}
+    success={state?.status === "complete" ? `Downloaded ${state.filename}` : undefined}
+    error={state?.status === "failed" ? state.error : undefined}
+    retryLabel="Retry download"
+    onRetry={state?.status === "failed" ? () => void download.download(state.request) : undefined}
+  />;
+}
 
 /** Downloads a CSV export; authorization is enforced by the same backend rules as the dashboards. */
 export function ExportButton({ path, params, label = "Export CSV", size = "md" }: {
@@ -15,28 +27,16 @@ export function ExportButton({ path, params, label = "Export CSV", size = "md" }
   label?: string;
   size?: "sm" | "md";
 }) {
-  const toast = useToast();
-  const [busy, setBusy] = useState(false);
+  const download = useReportDownload();
   return (
-    <Button
-      variant="secondary"
-      size={size}
-      loading={busy}
-      icon={<Download className="size-4" aria-hidden />}
-      onClick={async () => {
-        setBusy(true);
-        try {
-          const name = await api.download(path, params);
-          toast.success("Downloaded " + name);
-        } catch (e) {
-          toast.error(e);
-        } finally {
-          setBusy(false);
-        }
-      }}
-    >
-      {label}
-    </Button>
+    <div className="min-w-0">
+      <Button variant="secondary" size={size} loading={download.state?.status === "pending"}
+        icon={<Download className="size-4" aria-hidden />}
+        onClick={() => void download.download({ path, params, label })}>
+        {label}
+      </Button>
+      <DownloadFeedback download={download} />
+    </div>
   );
 }
 
@@ -50,9 +50,8 @@ export interface ExportOption {
 
 /** One "Export" button that opens a small menu of file formats (Excel, PDF, CSV). */
 export function ExportMenu({ options, params, label = "Export" }: { options: ExportOption[]; params?: Params; label?: string }) {
-  const toast = useToast();
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState<string | null>(null);
+  const download = useReportDownload();
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -62,20 +61,13 @@ export function ExportMenu({ options, params, label = "Export" }: { options: Exp
     document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
   }, [open]);
-  const run = async (o: ExportOption) => {
+  const run = (o: ExportOption) => {
     setOpen(false);
-    setBusy(o.path);
-    try {
-      toast.success("Downloaded " + (await api.download(o.path, params)));
-    } catch (e) {
-      toast.error(e);
-    } finally {
-      setBusy(null);
-    }
+    void download.download({ path: o.path, params, label: o.label });
   };
   return (
     <div ref={root} className="relative">
-      <Button variant="secondary" loading={busy !== null} icon={<Download className="size-4" aria-hidden />}
+      <Button variant="secondary" loading={download.state?.status === "pending"} icon={<Download className="size-4" aria-hidden />}
         aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         {label}
       </Button>
@@ -93,6 +85,7 @@ export function ExportMenu({ options, params, label = "Export" }: { options: Exp
           ))}
         </div>
       )}
+      <DownloadFeedback download={download} />
     </div>
   );
 }

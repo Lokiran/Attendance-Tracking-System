@@ -111,6 +111,17 @@ public sealed class WfoAdminController(WfoService wfo, WfoUploadService uploads)
         return uploads.GetAsync(id, ct);
     }
 
+    [HttpGet("api/admin/attendance-uploads/{uploadId}/row-problems")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public Task<List<UploadRowProblem>> RowProblems(string uploadId, CancellationToken ct)
+    {
+        var q = new QueryReader(Request);
+        var id = q.PathInt("upload_id", uploadId);
+        q.ThrowIfInvalid();
+        Response.Headers.ContentDisposition = $"attachment; filename=\"timesheet-{id}-row-problems.json\"";
+        return uploads.RowProblemsAsync(id, ct);
+    }
+
     /// <summary>Apply a previewed upload (upserts per employee and date).</summary>
     [HttpPost("api/admin/attendance-uploads/{uploadId}/commit")]
     public Task<UploadOut> Commit(string uploadId, [FromBody] CommitRequest body, CancellationToken ct)

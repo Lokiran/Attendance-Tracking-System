@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using Ats.Application.Reports;
 using Ats.Domain;
 using Ats.Domain.Entities;
@@ -65,6 +66,69 @@ public sealed class ReportTests : IDisposable
 
     private static Dictionary<string, IXLRow> SummaryRows(XLWorkbook wb) =>
         wb.Worksheet("Summary").RowsUsed().Where(r => !r.Cell(1).IsEmpty()).GroupBy(r => r.Cell(1).GetString()).ToDictionary(g => g.Key, g => g.First());
+
+    [Theory]
+    [InlineData(false, "asc")]
+    [InlineData(true, "desc")]
+    public async Task Person_log_and_exports_have_the_same_days(bool showWeekends, string order)
+    {
+        using (var db = _host.Db())
+        {
+            db.Holidays.Add(new Holiday { HolidayDate = new DateOnly(2026, 4, 1), Name = "Company holiday" });
+            await db.SaveChangesAsync();
+        }
+
+        await _host.LoginAsync(Org.Priya);
+        var query = $"start=2026-03-27&end=2026-04-02&show_weekends={showWeekends}&order={order}";
+        using var log = await Get($"/api/attendance/team/{Org.Rahul.Id}/log?{query}");
+        log.StatusCode.Should().Be(HttpStatusCode.OK, await log.Content.ReadAsStringAsync());
+        using var json = JsonDocument.Parse(await log.Content.ReadAsStringAsync());
+        var root = json.RootElement;
+        root.GetProperty("working_days").GetInt32().Should().Be(3); // April's timesheet has not been imported.
+        root.GetProperty("absent_days").GetInt32().Should().Be(3);
+        root.GetProperty("no_data_days").GetInt32().Should().Be(1);
+        var days = root.GetProperty("rows").EnumerateArray().ToArray();
+        var dates = days.Select(d => d.GetProperty("date").GetString()).ToArray();
+        dates.Should().Equal(showWeekends
+            ? ["2026-04-02", "2026-04-01", "2026-03-31", "2026-03-30", "2026-03-29", "2026-03-28", "2026-03-27"]
+            : ["2026-03-27", "2026-03-30", "2026-03-31", "2026-04-01", "2026-04-02"]);
+        days.Single(d => d.GetProperty("status").GetString() == "HOLIDAY").GetProperty("note").GetString().Should().Be("Company holiday");
+
+        using var csv = await Get($"/api/reports/team-member-attendance.csv?employee_id={Org.Rahul.Id}&{query}");
+        csv.StatusCode.Should().Be(HttpStatusCode.OK);
+        var lines = (await csv.Content.ReadAsStringAsync()).TrimStart('\uFEFF').Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        lines[0].Should().Be("Date,Day,Status,In,Out,Hours,Note");
+        lines.Skip(1).Select(line => line.Split(',')[0]).Should().Equal(dates);
+        lines.Should().Contain("2026-04-02,Thu,No data,,,,");
+        lines.Should().Contain("2026-04-01,Wed,Holiday,,,,Company holiday");
+
+        using var xlsx = await Get($"/api/reports/team-member-attendance.xlsx?employee_id={Org.Rahul.Id}&{query}");
+        xlsx.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var workbook = new XLWorkbook(await xlsx.Content.ReadAsStreamAsync());
+        workbook.Worksheet("Daily").RowsUsed().Skip(1).Select(r => r.Cell(1).GetString()).Should().Equal(dates);
+    }
+
+    [Fact]
+    public async Task Person_log_and_exports_enforce_reporting_scope()
+    {
+        foreach (var (viewer, status) in new[]
+        {
+            (Org.Rahul, HttpStatusCode.Forbidden), (Org.Anil, HttpStatusCode.Forbidden), (Org.Admin, HttpStatusCode.OK),
+        })
+        {
+            await _host.LoginAsync(viewer);
+            foreach (var url in new[]
+            {
+                $"/api/attendance/team/{Org.Rahul.Id}/log?{Period}",
+                $"/api/reports/team-member-attendance.csv?employee_id={Org.Rahul.Id}&{Period}",
+                $"/api/reports/team-member-attendance.xlsx?employee_id={Org.Rahul.Id}&{Period}",
+            })
+            {
+                using var response = await Get(url);
+                response.StatusCode.Should().Be(status, url);
+            }
+        }
+    }
 
     [Fact]
     public async Task Excel_export_has_summary_months_and_days()

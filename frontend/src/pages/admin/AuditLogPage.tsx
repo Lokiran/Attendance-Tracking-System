@@ -38,7 +38,7 @@ export function AuditLogPage() {
   const { get, set } = useUrlState();
   const page = Number(get("page", "1")) || 1;
   const params = { search: get("q"), entity_type: get("entity"), start: get("from"), end: get("to"), page, page_size: 25 };
-  const q = useQuery({ queryKey: [...qk.admin, "audit", params], queryFn: () => api.get<Page<AuditEntry>>("/admin/audit-logs", params), placeholderData: keepPreviousData });
+  const q = useQuery({ queryKey: [...qk.admin, "audit", params], queryFn: ({ signal }) => api.get<Page<AuditEntry>>("/admin/audit-logs", params, signal), placeholderData: keepPreviousData });
   const columns: Column<AuditEntry>[] = [
     { key: "when", header: "When", sortValue: (e) => e.created_at, cell: (e) => <span className="tabular whitespace-nowrap text-xs">{formatDateTime(e.created_at)}</span> },
     { key: "actor", header: "Actor", sortValue: (e) => e.actor_name, cell: (e) => e.actor_name ?? <span className="text-ink-3">System</span> },
